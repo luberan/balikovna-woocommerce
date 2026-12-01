@@ -6,10 +6,13 @@
  * repository fails the test instead, so every PHP version in the CI matrix
  * proves the plugin, its bundled library, the tests and the scripts clean.
  * Everything else is handled exactly as PHPUnit would handle it.
+ *
+ * The pickup directory check loads this file without PHPUnit; errors then keep
+ * the default PHP handling.
  */
 set_error_handler(
 	static function ( $severity, $message, $file, $line ) {
-		if ( ! ( error_reporting() & $severity ) ) {
+		if ( ! ( error_reporting() & $severity ) || ! class_exists( 'PHPUnit\Util\ErrorHandler' ) ) {
 			return false;
 		}
 		if ( E_DEPRECATED === $severity || E_USER_DEPRECATED === $severity ) {

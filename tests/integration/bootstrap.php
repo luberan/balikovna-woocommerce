@@ -34,15 +34,7 @@ if ( ! defined( 'BALIKOVNA_INTEGRATION_TESTS' ) || ! BALIKOVNA_INTEGRATION_TESTS
 add_filter( 'pre_wp_mail', '__return_false' );
 add_filter( 'woocommerce_defer_transactional_emails', '__return_false' );
 
-/**
- * Fails a test during which the plugin raised a PHP warning, notice or deprecation.
- *
- * The handler above replaces the one of PHPUnit, so nothing else would report them.
- */
-abstract class Balikovna_Integration_Test_Case extends PHPUnit\Framework\TestCase {
-	protected function assertPostConditions(): void {
-		$errors                                  = $GLOBALS['balikovna_integration_errors'];
-		$GLOBALS['balikovna_integration_errors'] = array();
-		$this->assertSame( array(), $errors, 'The plugin raised PHP warnings, notices or deprecations.' );
-	}
+// The fixture, upgrade and order verification scripts load this file without PHPUnit.
+if ( class_exists( 'PHPUnit\Framework\TestCase' ) ) {
+	require_once __DIR__ . '/IntegrationTestCase.php';
 }
