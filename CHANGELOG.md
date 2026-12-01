@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.30.1](https://github.com/luberan/balikovna-woocommerce/compare/v1.30.0...v1.30.1) (2026-12-01)
+
+
+### 🐛 Opravy chyb
+
+* accept API credentials pasted with spaces or line breaks ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
+* count fractional quantities in full toward the weight limit ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
+* drop the contract limit and service codes of the previous method when a shipping line changes its method ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
+* keep a synchronized parcel status when an order is saved in the administration ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
+* keep stored pickup points when the classic checkout reads the widget phone ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
+* leave the billing phone of orders shipped by other carriers untouched ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
+* resolve the December 2026 review findings and support PHP 8.6 ([#83](https://github.com/luberan/balikovna-woocommerce/issues/83)) ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
+* show carrier status times in Czech time and a date-only status without a time ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
+* store weight limits with a decimal point in every locale ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
+
+
+### 🔧 Kompatibilita
+
+* test against PHP 8.6, WordPress 7.1.5 and WooCommerce 11.3.1 ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
+* update the bundled Plugin Update Checker to 6.0 ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
+
 ## [1.30.0](https://github.com/luberan/balikovna-woocommerce/compare/v1.29.9...v1.30.0) (2026-11-26)
 
 ### 🚀 Nové funkce
