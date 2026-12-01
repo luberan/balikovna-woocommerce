@@ -7,7 +7,7 @@ Requires PHP: 7.4
 WC requires at least: 10.8
 WC tested up to: 11.3
 <!-- x-release-please-start-version -->
-Stable tag: 1.30.0
+Stable tag: 1.30.1
 <!-- x-release-please-end -->
 License: GPLv3 or later
 
@@ -122,6 +122,19 @@ Plugin nabízí odstavec do zásad ochrany soukromí (Nastavení → Soukromí).
 * Akceptační testy skutečných platebních bran, nAPI a importu Podání Online.
 
 == Changelog ==
+
+= 1.30.1 =
+* 🐛 Opravy chyb: accept API credentials pasted with spaces or line breaks
+* 🐛 Opravy chyb: count fractional quantities in full toward the weight limit
+* 🐛 Opravy chyb: drop the contract limit and service codes of the previous method when a shipping line changes its method
+* 🐛 Opravy chyb: keep a synchronized parcel status when an order is saved in the administration
+* 🐛 Opravy chyb: keep stored pickup points when the classic checkout reads the widget phone
+* 🐛 Opravy chyb: leave the billing phone of orders shipped by other carriers untouched
+* 🐛 Opravy chyb: resolve the December 2026 review findings and support PHP 8.6 ([#83](https://github.com/luberan/balikovna-woocommerce/issues/83))
+* 🐛 Opravy chyb: show carrier status times in Czech time and a date-only status without a time
+* 🐛 Opravy chyb: store weight limits with a decimal point in every locale
+* 🔧 Kompatibilita: test against PHP 8.6, WordPress 7.1.5 and WooCommerce 11.3.1
+* 🔧 Kompatibilita: update the bundled Plugin Update Checker to 6.0
 
 = 1.30.0 =
 * 🚀 Nové funkce: export and erase pickup points and tracking numbers with personal data
