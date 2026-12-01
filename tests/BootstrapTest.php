@@ -24,7 +24,8 @@ final class BootstrapTest extends TestCase {
 
 		$this->assertSame( 0, proc_close( $process ), $errors );
 		$this->assertSame( 'plain done', $output, 'A warning outside PHPUnit keeps the default PHP handling instead of a missing class error.' );
-		$this->assertStringContainsString( 'Undefined array key', $errors );
+		// PHP 7.4 words it "Undefined index", PHP 8 "Undefined array key".
+		$this->assertMatchesRegularExpression( '/Undefined (?:index|array key)/', $errors );
 		$this->assertStringNotContainsString( 'Fatal', $errors );
 	}
 
