@@ -14,7 +14,7 @@ class Services {
 	/**
 	 * Vrátí seznam podporovaných služeb.
 	 *
-	 * Klíče slouží jako WooCommerce shipping-method ID (`balikovna`, `cp_do_ruky`, `cp_na_postu`).
+	 * Klíče slouží jako WooCommerce shipping-method ID (`balikovna`, `balikovna_na_adresu`, `balikovna_plus`, `cp_do_ruky`, `cp_na_postu`).
 	 * `pickup` určuje, zda si zákazník musí vybrat výdejní místo (a jaký typ – BALIKOVNY / POST_OFFICE).
 	 * Hodnota se předává jako `type` parametr do widgetu b2c.cpost.cz/locations.
 	 * `service_code` = kód služby pro CSV Podání Online (orientačně; finální upřesnit dle aktuální šablony PO).
@@ -98,6 +98,20 @@ class Services {
 		$ceiling = (float) ( $service['contract_max_weight_kg'] ?? $standard );
 		$limit   = (float) $configured;
 		return $limit > 0 && is_finite( $limit ) ? min( $limit, $ceiling ) : $standard;
+	}
+
+	/**
+	 * Weight in kilograms as text with a decimal point and no trailing zeros.
+	 *
+	 * Before PHP 8.0 a float cast to a string follows the LC_NUMERIC locale, so
+	 * 31.5 could be stored as "31,5" and read back as 31.
+	 *
+	 * @param float|int|string $kilograms Weight.
+	 * @return string
+	 */
+	public static function format_weight_kg( $kilograms ) {
+		$formatted = number_format( (float) $kilograms, 3, '.', '' );
+		return rtrim( rtrim( $formatted, '0' ), '.' );
 	}
 
 	/**

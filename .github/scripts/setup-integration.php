@@ -50,6 +50,18 @@ function integration_copy( string $source, string $destination ): void {
 	}
 }
 
+/**
+ * Remove an archive this script downloaded into the test site after it failed its checksum.
+ *
+ * It would otherwise be reused by every later run. An archive supplied by the
+ * developer from elsewhere is left alone.
+ */
+function integration_discard( string $archive, string $site ): void {
+	if ( 0 === strpos( $archive, $site . '/' ) && is_file( $archive ) ) {
+		unlink( $archive );
+	}
+}
+
 function integration_extract( string $archive, string $destination, string $prefix ): void {
 	$zip = new ZipArchive();
 	if ( true !== $zip->open( $archive ) ) {
@@ -71,10 +83,12 @@ $wordpress_archive = getenv( 'BALIKOVNA_TEST_WP_ARCHIVE' ) ?: $site . '/.wordpre
 $woocommerce_archive = getenv( 'BALIKOVNA_TEST_WC_ARCHIVE' ) ?: $site . '/.woocommerce.zip';
 integration_download( 'https://downloads.wordpress.org/release/wordpress-' . $versions['wordpress'] . '.zip', $wordpress_archive );
 if ( ! hash_equals( $versions['wordpress_sha1'], hash_file( 'sha1', $wordpress_archive ) ) ) {
+	integration_discard( $wordpress_archive, $site );
 	throw new RuntimeException( 'WordPress archive checksum does not match the pinned release.' );
 }
 integration_download( 'https://github.com/woocommerce/woocommerce/releases/download/' . $versions['woocommerce'] . '/woocommerce.zip', $woocommerce_archive );
 if ( ! hash_equals( $versions['woocommerce_sha256'], hash_file( 'sha256', $woocommerce_archive ) ) ) {
+	integration_discard( $woocommerce_archive, $site );
 	throw new RuntimeException( 'WooCommerce archive checksum does not match the pinned release.' );
 }
 integration_extract( $wordpress_archive, $site . '/.source', 'wordpress' );
@@ -86,6 +100,7 @@ if ( $baseline ) {
 	$plugin_archive = $site . '/.plugin-baseline.zip';
 	integration_download( 'https://github.com/luberan/balikovna-woocommerce/releases/download/v' . $release['version'] . '/balikovna-woocommerce.zip', $plugin_archive );
 	if ( ! hash_equals( $release['sha256'], hash_file( 'sha256', $plugin_archive ) ) ) {
+		integration_discard( $plugin_archive, $site );
 		throw new RuntimeException( 'Plugin baseline archive checksum does not match the pinned release.' );
 	}
 }

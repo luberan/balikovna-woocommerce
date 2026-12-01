@@ -295,7 +295,7 @@ final class TrackingAdminLifecycleTest extends TestCase {
 		$group_key = array_key_first( Tracking_Settings::status_groups( $dictionary ) );
 		$admin     = new Tracking_Admin( new Tracking() );
 		$_POST = array(
-			'_wpnonce' => 'valid-nonce',
+			'_wpnonce' => wp_create_nonce( 'woocommerce-settings' ),
 			'balikovna_tracking' => array(
 				'api_token'         => '',
 				'secret_key'        => '',
@@ -359,7 +359,7 @@ final class TrackingAdminLifecycleTest extends TestCase {
 		$GLOBALS['balikovna_test_options'][ Status_Dictionary::OPTION_NAME ] = array( 'updated_at' => time(), 'statuses' => $dictionary, 'last_error' => array() );
 		$group_key = array_key_first( Tracking_Settings::status_groups( $dictionary ) );
 		$_POST = array(
-			'_wpnonce' => 'valid-nonce',
+			'_wpnonce' => wp_create_nonce( 'woocommerce-settings' ),
 			'balikovna_tracking' => array(
 				'order_statuses'    => array( 'wc-processing' ),
 				'mapping_groups'    => array( $group_key => Tracking_Admin::MIXED ),

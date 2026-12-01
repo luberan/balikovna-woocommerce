@@ -10,9 +10,9 @@ class WP_Error {
 	public function has_errors() { return (bool) $this->errors; }
 }
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
-function add_filter( $tag, $callback, $priority = 10, $accepted_args = 1 ) { $GLOBALS['balikovna_test_filters'][ $tag ][] = array( $callback, $accepted_args ); }
-function add_action( $tag, $callback, $priority = 10, $accepted_args = 1 ) { $GLOBALS['balikovna_test_actions'][ $tag ][] = array( $callback, $accepted_args ); }
-function remove_action( $tag, $callback, $priority = 10 ) { foreach ( $GLOBALS['balikovna_test_actions'][ $tag ] ?? array() as $index => $action ) { if ( $action[0] === $callback ) { unset( $GLOBALS['balikovna_test_actions'][ $tag ][ $index ] ); return true; } } return false; }
+function add_filter( $tag, $callback, $priority = 10, $accepted_args = 1 ) { $GLOBALS['balikovna_test_filters'][ $tag ][] = array( $callback, $accepted_args, $priority ); }
+function add_action( $tag, $callback, $priority = 10, $accepted_args = 1 ) { $GLOBALS['balikovna_test_actions'][ $tag ][] = array( $callback, $accepted_args, $priority ); }
+function remove_action( $tag, $callback, $priority = 10 ) { foreach ( $GLOBALS['balikovna_test_actions'][ $tag ] ?? array() as $index => $action ) { if ( $action[0] === $callback && $action[2] === $priority ) { unset( $GLOBALS['balikovna_test_actions'][ $tag ][ $index ] ); return true; } } return false; }
 function is_admin() { return ! empty( $GLOBALS['balikovna_test_is_admin'] ); }
 function wp_doing_ajax() { return ! empty( $GLOBALS['balikovna_test_doing_ajax'] ); }
 function wp_doing_cron() { return ! empty( $GLOBALS['balikovna_test_doing_cron'] ); }
@@ -20,9 +20,12 @@ function is_checkout() { return ! empty( $GLOBALS['balikovna_test_is_checkout'] 
 function is_cart() { return ! empty( $GLOBALS['balikovna_test_is_cart'] ); }
 function wp_raise_memory_limit( $context = 'admin' ) { $GLOBALS['balikovna_test_memory_contexts'][] = $context; return '256M'; }
 function did_action( $tag ) { return $GLOBALS['balikovna_test_did_actions'][ $tag ] ?? 0; }
-function do_action( $tag ) { $args = array_slice( func_get_args(), 1 ); $GLOBALS['balikovna_test_did_actions'][ $tag ] = ( $GLOBALS['balikovna_test_did_actions'][ $tag ] ?? 0 ) + 1; foreach ( $GLOBALS['balikovna_test_actions'][ $tag ] ?? array() as $action ) { call_user_func_array( $action[0], array_slice( $args, 0, $action[1] ) ); } }
-function apply_filters( $tag, $value ) { $args = array_slice( func_get_args(), 2 ); foreach ( $GLOBALS['balikovna_test_filters'][ $tag ] ?? array() as $filter ) { $value = call_user_func_array( $filter[0], array_slice( array_merge( array( $value ), $args ), 0, $filter[1] ) ); } return $value; }
-function remove_all_filters( $tag = null ) { if ( null === $tag ) { $GLOBALS['balikovna_test_filters'] = array(); } else { unset( $GLOBALS['balikovna_test_filters'][ $tag ] ); } }
+function balikovna_test_hooks( array $hooks ) { $order = array_keys( $hooks ); usort( $order, function ( $left, $right ) use ( $hooks ) { return array( $hooks[ $left ][2], $left ) <=> array( $hooks[ $right ][2], $right ); } ); return array_map( function ( $index ) use ( $hooks ) { return $hooks[ $index ]; }, $order ); }
+function do_action( $tag ) { $args = array_slice( func_get_args(), 1 ); $GLOBALS['balikovna_test_did_actions'][ $tag ] = ( $GLOBALS['balikovna_test_did_actions'][ $tag ] ?? 0 ) + 1; foreach ( balikovna_test_hooks( $GLOBALS['balikovna_test_actions'][ $tag ] ?? array() ) as $action ) { call_user_func_array( $action[0], array_slice( $args, 0, $action[1] ) ); } }
+function apply_filters( $tag, $value ) { $args = array_slice( func_get_args(), 2 ); foreach ( balikovna_test_hooks( $GLOBALS['balikovna_test_filters'][ $tag ] ?? array() ) as $filter ) { $value = call_user_func_array( $filter[0], array_slice( array_merge( array( $value ), $args ), 0, $filter[1] ) ); } return $value; }
+// As in WordPress, actions are filters: both are removed.
+function remove_all_filters( $tag = null ) { if ( null === $tag ) { $GLOBALS['balikovna_test_filters'] = array(); $GLOBALS['balikovna_test_actions'] = array(); } else { unset( $GLOBALS['balikovna_test_filters'][ $tag ], $GLOBALS['balikovna_test_actions'][ $tag ] ); } }
+function remove_all_actions( $tag = null ) { remove_all_filters( $tag ); }
 function __( $text, $domain = null ) { return $text; }
 function esc_html__( $text, $domain = null ) { return $text; }
 function esc_attr__( $text, $domain = null ) { return $text; }
@@ -34,16 +37,18 @@ function selected( $selected, $current = true, $display = true ) { $result = $se
 function wp_strip_all_tags( $text ) { return strip_tags( (string) $text ); }
 function balanceTags( $text, $force = false ) { return $text; }
 function wp_kses( $content, $allowed_html, $allowed_protocols = array() ) { return $content; }
-function sanitize_text_field( $value ) { if ( is_array( $value ) || is_object( $value ) ) { return ''; } return trim( preg_replace( '/[\x00-\x1F\x7F]/u', '', strip_tags( (string) $value ) ) ); }
+// Mirrors WordPress: tags removed, whitespace runs collapsed to one space, percent-encoded octets dropped; other control characters stay.
+function sanitize_text_field( $value ) { if ( is_array( $value ) || is_object( $value ) ) { return ''; } $value = trim( preg_replace( '/[\r\n\t ]+/', ' ', strip_tags( (string) $value ) ) ); $found = false; while ( preg_match( '/%[a-f0-9]{2}/i', $value, $match ) ) { $value = str_replace( $match[0], '', $value ); $found = true; } return $found ? trim( preg_replace( '/ +/', ' ', $value ) ) : $value; }
 function sanitize_key( $value ) { return is_scalar( $value ) ? preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $value ) ) : ''; }
 function absint( $value ) { return abs( (int) $value ); }
 function is_email( $value ) { return strlen( $value ) >= 6 && false !== filter_var( $value, FILTER_VALIDATE_EMAIL ); }
 function wc_clean( $value ) { return is_array( $value ) ? array_map( 'wc_clean', $value ) : sanitize_text_field( $value ); }
 function map_deep( $value, $callback ) { return is_array( $value ) ? array_map( function ( $item ) use ( $callback ) { return map_deep( $item, $callback ); }, $value ) : call_user_func( $callback, $value ); }
 function wp_unslash( $value ) { return $value; }
-function wp_verify_nonce( $nonce, $action ) { return 'valid-nonce' === $nonce; }
-function wp_nonce_field( $action, $name ) { echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="valid-nonce">'; }
-function current_user_can() { return true; }
+function wp_verify_nonce( $nonce, $action = -1 ) { return is_string( $nonce ) && hash_equals( wp_create_nonce( $action ), $nonce ) ? 1 : false; }
+function wp_nonce_field( $action, $name ) { echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( wp_create_nonce( $action ) ) . '">'; }
+// Tests deny capabilities through $GLOBALS['balikovna_test_denied_caps'].
+function current_user_can( $capability = '' ) { return ! in_array( $capability, $GLOBALS['balikovna_test_denied_caps'] ?? array(), true ); }
 function get_transient( $key ) { return $GLOBALS['balikovna_test_transients'][ $key ] ?? false; }
 function set_transient( $key, $value, $expiration ) { $GLOBALS['balikovna_test_transients'][ $key ] = $value; return true; }
 function delete_transient( $key ) { unset( $GLOBALS['balikovna_test_transients'][ $key ] ); return true; }
@@ -61,7 +66,8 @@ function wp_register_script( $handle, $src = '', $dependencies = array(), $versi
 function wp_script_is( $handle, $status = 'enqueued' ) { return isset( $GLOBALS[ 'enqueued' === $status ? 'balikovna_test_enqueued_scripts' : 'balikovna_test_registered_scripts' ][ $handle ] ); }
 function wp_localize_script( $handle, $name, $data ) { $GLOBALS['balikovna_test_localized_scripts'][ $handle ][ $name ] = $data; return true; }
 function wp_enqueue_style( $handle, $src = '', $dependencies = array(), $version = false ) { $GLOBALS['balikovna_test_enqueued_styles'][ $handle ] = compact( 'src', 'dependencies', 'version' ); }
-function wp_create_nonce( $action ) { return 'valid-nonce'; }
+// A nonce is valid for one action only, as in WordPress.
+function wp_create_nonce( $action = -1 ) { return 'nonce-' . md5( (string) $action ); }
 function wp_kses_post( $content ) { return $content; }
 function wp_add_privacy_policy_content( $plugin_name, $policy_text ) { $GLOBALS['balikovna_test_privacy_policy'][ $plugin_name ] = $policy_text; }
 function admin_url( $path = '' ) { return 'https://example.test/wp-admin/' . $path; }
@@ -69,7 +75,7 @@ class Balikovna_Test_Json_Response extends Exception {
 	public $success; public $data; public $status;
 	public function __construct( $success, $data, $status ) { parent::__construct( 'JSON response sent.' ); $this->success = $success; $this->data = $data; $this->status = $status; }
 }
-function check_ajax_referer( $action = -1, $query_arg = false, $stop = true ) { if ( 'valid-nonce' === ( $_POST[ $query_arg ] ?? null ) ) { return 1; } if ( $stop ) { throw new Balikovna_Test_Json_Response( false, -1, 403 ); } return false; }
+function check_ajax_referer( $action = -1, $query_arg = false, $stop = true ) { if ( wp_verify_nonce( $_POST[ $query_arg ] ?? null, $action ) ) { return 1; } if ( $stop ) { throw new Balikovna_Test_Json_Response( false, -1, 403 ); } return false; }
 function wp_send_json_success( $data = null, $status_code = null ) { throw new Balikovna_Test_Json_Response( true, $data, $status_code ); }
 function wp_send_json_error( $data = null, $status_code = null ) { throw new Balikovna_Test_Json_Response( false, $data, $status_code ); }
 function is_multisite() { return ! empty( $GLOBALS['balikovna_test_sites'] ); }
@@ -88,8 +94,9 @@ function wp_remote_retrieve_response_code( $response ) { return is_array( $respo
 function wp_remote_retrieve_body( $response ) { return is_array( $response ) ? ( $response['body'] ?? '' ) : ''; }
 function wc_format_decimal( $value, $decimals = false ) { $decimals = false === $decimals ? 2 : (int) $decimals; return number_format( (float) $value, $decimals, '.', '' ); }
 function wc_get_price_decimals() { return 2; }
-function wc_get_weight( $weight, $unit ) { return (float) $weight; }
-function wc_get_dimension( $dimension, $unit ) { return (float) $dimension; }
+// The store units are kg and cm unless a test sets $GLOBALS['balikovna_test_weight_unit'] or ['balikovna_test_dimension_unit'].
+function wc_get_weight( $weight, $to_unit, $from_unit = '' ) { $kg = array( 'kg' => 1.0, 'g' => 0.001, 'lbs' => 0.45359237, 'oz' => 0.028349523125 ); $from_unit = $from_unit ?: ( $GLOBALS['balikovna_test_weight_unit'] ?? 'kg' ); return (float) $weight * $kg[ $from_unit ] / $kg[ $to_unit ]; }
+function wc_get_dimension( $dimension, $to_unit, $from_unit = '' ) { $cm = array( 'cm' => 1.0, 'm' => 100.0, 'mm' => 0.1, 'in' => 2.54, 'yd' => 91.44 ); $from_unit = $from_unit ?: ( $GLOBALS['balikovna_test_dimension_unit'] ?? 'cm' ); return (float) $dimension * $cm[ $from_unit ] / $cm[ $to_unit ]; }
 function wc_get_order_statuses() { return $GLOBALS['balikovna_test_order_statuses']; }
 function wc_get_orders( $args ) { return is_callable( $GLOBALS['balikovna_test_order_query'] ) ? call_user_func( $GLOBALS['balikovna_test_order_query'], $args ) : (object) array( 'orders' => array(), 'total' => 0, 'max_num_pages' => 0 ); }
 function wc_get_order_item_meta( $item_id, $key, $single = true ) { return $GLOBALS['balikovna_test_item_meta'][ (int) $item_id ][ $key ] ?? ''; }
@@ -135,7 +142,7 @@ function as_unschedule_all_actions( $hook, $args = array(), $group = '' ) { $GLO
 class WC_Admin_Meta_Boxes { public static $errors = array(); public static function add_error( $text ) { self::$errors[] = $text; } }
 class WC_Admin_Settings { public static $errors = array(); public static $messages = array(); public static function add_error( $message ) { self::$errors[] = $message; } public static function add_message( $message ) { self::$messages[] = $message; } }
 class WC_Shipping_Method {
-	public $id = '';
+	public $id = ''; public $instance_id = 0; public $method_title = ''; public $method_description = ''; public $supports = array(); public $instance_form_fields = array(); public $tax_status = 'taxable';
 	protected $options = array();
 	public function validate_textarea_field( $key, $value ) { return (string) $value; }
 	public function get_option( $key, $default = '' ) { return $this->options[ $key ] ?? $default; }

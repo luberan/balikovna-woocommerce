@@ -4,9 +4,8 @@ use Balikovna_WC\Order;
 use Balikovna_WC\Order_Status_Mapper;
 use Balikovna_WC\Order_Write_Guard;
 use Balikovna_WC\Tracking_Settings;
-use PHPUnit\Framework\TestCase;
 
-final class OrderWritesTest extends TestCase {
+final class OrderWritesTest extends Balikovna_Integration_Test_Case {
 	private $created = array();
 
 	protected function tearDown(): void {

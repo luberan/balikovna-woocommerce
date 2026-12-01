@@ -28,16 +28,16 @@ class Update_Checker {
 			return;
 		}
 		require_once $library;
-		if ( ! class_exists( '\YahnisElsts\PluginUpdateChecker\v5\PucFactory' ) ) {
+		if ( ! class_exists( '\YahnisElsts\PluginUpdateChecker\v6\PucFactory' ) ) {
 			return;
 		}
 		try {
-			$checker = \YahnisElsts\PluginUpdateChecker\v5\PucFactory::buildUpdateChecker( self::REPOSITORY, BALIKOVNA_WC_FILE, self::SLUG );
+			$checker = \YahnisElsts\PluginUpdateChecker\v6\PucFactory::buildUpdateChecker( self::REPOSITORY, BALIKOVNA_WC_FILE, self::SLUG );
 			$checker->setBranch( 'main' );
 			add_filter( $checker->getUniqueName( 'vcs_update_detection_strategies' ), array( __CLASS__, 'filter_strategies' ) );
 			$api = $checker->getVcsApi();
 			if ( $api && method_exists( $api, 'enableReleaseAssets' ) ) {
-				$api->enableReleaseAssets( self::ASSET, \YahnisElsts\PluginUpdateChecker\v5p7\Vcs\Api::REQUIRE_RELEASE_ASSETS );
+				$api->enableReleaseAssets( self::ASSET, \YahnisElsts\PluginUpdateChecker\v6p0\Vcs\Api::REQUIRE_RELEASE_ASSETS );
 			}
 			add_filter( $checker->getUniqueName( 'request_info_result' ), array( __CLASS__, 'filter_info' ) );
 		} catch ( \Throwable $e ) {

@@ -137,6 +137,17 @@ final class PointsAndCheckoutTest extends TestCase {
 			'+420777123456',
 			Checkout::recipient_phone_with_session_fallback( '', array( 'balikovna' ) )
 		);
+		$this->assertCount( 2, WC()->session->get( Checkout::SESSION_KEY ), 'Reading the phone keeps the stored points for the picker on the page.' );
+	}
+
+	public function test_orders_of_other_carriers_keep_their_billing_phone_untouched(): void {
+		$order = new WC_Order( array(), array(), array( 'billing_phone' => '+420 777 123 456' ) );
+
+		Checkout::apply_session_phone_to_order( $order, array() );
+		$this->assertSame( '+420 777 123 456', $order->get_billing_phone() );
+
+		Checkout::apply_session_phone_to_order( $order, array( 'balikovna' ) );
+		$this->assertSame( '+420777123456', $order->get_billing_phone(), 'A Czech Post order gets the format the carrier expects.' );
 	}
 
 	public function test_fresh_sharded_directory_avoids_a_network_dependency(): void {
@@ -234,6 +245,10 @@ final class PointsAndCheckoutTest extends TestCase {
 		$point = Points::validate( array( 'id' => 'B10000' ), 'balikovna' );
 
 		$this->assertSame( 'Fresh point', $point['name'] );
+		$this->assertSame( array( Points::API_URL . '?type%5B%5D=BALIKOVNY' ), $calls, 'Only the needed point type is downloaded.' );
+		$this->assertSame( 0, $GLOBALS['balikovna_test_points_http_args']['redirection'] );
+		$this->assertSame( 8 * MB_IN_BYTES, $GLOBALS['balikovna_test_points_http_args']['limit_response_size'] );
+		$this->assertLessThanOrEqual( 15, $GLOBALS['balikovna_test_points_http_args']['timeout'] );
 		$this->assertSame( 'Ulice 1', $point['street'] );
 		$this->assertSame( 'Praha - Strašnice', $point['city'] );
 		$this->assertSame( '50.07', $point['lat'] );
@@ -316,8 +331,9 @@ final class PointsAndCheckoutTest extends TestCase {
 	}
 
 	private function http( array &$calls, $response ) {
-		$GLOBALS['balikovna_test_points_http'] = function ( $url ) use ( &$calls, $response ) {
-			$calls[] = $url;
+		$GLOBALS['balikovna_test_points_http'] = function ( $url, $args = array() ) use ( &$calls, $response ) {
+			$calls[]                                    = $url;
+			$GLOBALS['balikovna_test_points_http_args'] = $args;
 			return is_callable( $response ) ? $response() : $response;
 		};
 	}

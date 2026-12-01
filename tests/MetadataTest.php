@@ -20,20 +20,25 @@ final class MetadataTest extends TestCase {
 		$this->assertStringContainsString( 'Requires at least: 6.9', $plugin );
 		$this->assertStringContainsString( 'Requires at least: 6.9', $readme );
 		$this->assertMatchesRegularExpression( '/^ \* Requires Plugins: woocommerce\r?$/m', $plugin );
-		$this->assertMatchesRegularExpression( '/^Tested up to: 7\.1\.2\r?$/m', $readme );
-		$this->assertStringContainsString( '| WordPress | 6.9 | 7.1.2 |', file_get_contents( $this->rootPath( 'README.md' ) ) );
+		$this->assertMatchesRegularExpression( '/^Tested up to: 7\.1\.5\r?$/m', $readme );
+		$this->assertStringContainsString( '| WordPress | 6.9 | 7.1.5 |', file_get_contents( $this->rootPath( 'README.md' ) ) );
 		$this->assertStringContainsString( 'WC requires at least: 10.8', $plugin );
-		$this->assertStringContainsString( 'WC tested up to: 11.2', $plugin );
+		$this->assertStringContainsString( 'WC tested up to: 11.3', $plugin );
 		$this->assertStringContainsString( 'WC requires at least: 10.8', $readme );
-		$this->assertStringContainsString( 'WC tested up to: 11.2', $readme );
-		$this->assertStringContainsString( '| WooCommerce | 10.8 | 11.2.1 |', file_get_contents( $this->rootPath( 'README.md' ) ) );
+		$this->assertStringContainsString( 'WC tested up to: 11.3', $readme );
+		$this->assertStringContainsString( '| WooCommerce | 10.8 | 11.3.1 |', file_get_contents( $this->rootPath( 'README.md' ) ) );
 		$profiles = json_decode( file_get_contents( $this->rootPath( 'tests/versions.json' ) ), true );
 		$versions = $profiles['current'];
 		$composer = json_decode( file_get_contents( $this->rootPath( 'composer.json' ) ), true );
-		$this->assertSame( '7.1.2', $versions['wordpress'] );
+		$this->assertSame( '7.1.5', $versions['wordpress'] );
 		$this->assertSame( $versions['woocommerce'], $composer['require-dev']['php-stubs/woocommerce-stubs'] );
-		$wordpress_version = implode( '.', array_pad( explode( '.', $versions['wordpress'] ), 3, '0' ) );
-		$this->assertSame( $wordpress_version, $composer['require-dev']['php-stubs/wordpress-stubs'] );
+		// WordPress stubs are not published for every patch release: they follow the tested minor branch.
+		$wordpress_stubs = $composer['require-dev']['php-stubs/wordpress-stubs'];
+		$minor_branch    = function ( $version ) {
+			return implode( '.', array_slice( array_pad( explode( '.', $version ), 2, '0' ), 0, 2 ) );
+		};
+		$this->assertSame( $minor_branch( $versions['wordpress'] ), $minor_branch( $wordpress_stubs ) );
+		$this->assertTrue( version_compare( $wordpress_stubs, $versions['wordpress'], '<=' ), 'Stubs never describe a newer WordPress than the tested one.' );
 		$this->assertSame( '6.9', $profiles['minimum']['wordpress'] );
 		$this->assertSame( '10.8.0', $profiles['minimum']['woocommerce'] );
 	}
@@ -53,7 +58,7 @@ final class MetadataTest extends TestCase {
 		$filter_name = 'balikovna_test_release_strategies';
 		remove_all_filters( $filter_name );
 		add_filter( $filter_name, array( Balikovna_WC\Update_Checker::class, 'filter_strategies' ) );
-		$api = new class() extends \YahnisElsts\PluginUpdateChecker\v5p7\Vcs\GitHubApi {
+		$api = new class() extends \YahnisElsts\PluginUpdateChecker\v6p0\Vcs\GitHubApi {
 			public $release;
 			public $requests = array();
 			public function __construct() {}
@@ -65,7 +70,7 @@ final class MetadataTest extends TestCase {
 				return $this->release;
 			}
 		};
-		$api->enableReleaseAssets( '/^balikovna-woocommerce\.zip$/i', \YahnisElsts\PluginUpdateChecker\v5p7\Vcs\Api::REQUIRE_RELEASE_ASSETS );
+		$api->enableReleaseAssets( '/^balikovna-woocommerce\.zip$/i', \YahnisElsts\PluginUpdateChecker\v6p0\Vcs\Api::REQUIRE_RELEASE_ASSETS );
 		$api->setStrategyFilterName( $filter_name );
 		$api->release = (object) array(
 			'tag_name' => 'v9.0.0', 'zipball_url' => 'https://example.test/source.zip',
@@ -210,6 +215,7 @@ final class MetadataTest extends TestCase {
 		$this->assertSame(
 			array(
 				'current/7.4/cpt/mariadb', 'current/7.4/hpos/mariadb', 'current/8.5/cpt/mariadb', 'current/8.5/hpos/mariadb',
+				'current/8.6/cpt/mariadb', 'current/8.6/hpos/mariadb',
 				'minimum/7.4/cpt/mariadb', 'minimum/7.4/hpos/mariadb', 'current/8.5/cpt/mysql', 'current/8.5/hpos/mysql',
 			),
 			array_map( function ( $case ) { return $case['profile'] . '/' . $case['php'] . '/' . $case['storage'] . '/' . $case['database']; }, $matrix )
@@ -217,7 +223,7 @@ final class MetadataTest extends TestCase {
 		$this->assertSame( '${{ matrix.profile }}', $integration['env']['BALIKOVNA_TEST_VERSION_PROFILE'] );
 		$this->assertSame( "\${{ matrix.database == 'mysql' && 'mysql:8.4' || 'mariadb:11.4.9' }}", $integration['services']['database']['image'] );
 		$this->assertStringContainsString( 'matrix.database', $integration['name'] );
-		$this->assertSame( array( '7.4', '8.2', '8.3', '8.4', '8.5' ), $ci['jobs']['quality']['strategy']['matrix']['php'], 'Unit tests run on every supported PHP minor version.' );
+		$this->assertSame( array( '7.4', '8.2', '8.3', '8.4', '8.5', '8.6' ), $ci['jobs']['quality']['strategy']['matrix']['php'], 'Unit tests run on every supported PHP minor version.' );
 		$commands = implode( "\n", array_column( $integration['steps'], 'run' ) );
 		$this->assertStringContainsString( 'setup-integration.php', $commands );
 		$this->assertStringContainsString( 'phpunit.integration.xml.dist', $commands );

@@ -1,6 +1,6 @@
 name: Bug report
 description: Nahlásit chybu v pluginu
-labels: ["bug", "triage"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
@@ -27,28 +27,28 @@ body:
     id: wp-version
     attributes:
       label: Verze WordPress
-      placeholder: "6.6.2"
+      placeholder: "7.1.5"
     validations:
       required: true
   - type: input
     id: wc-version
     attributes:
       label: Verze WooCommerce
-      placeholder: "9.4.1"
+      placeholder: "11.3.1"
     validations:
       required: true
   - type: input
     id: php-version
     attributes:
       label: Verze PHP
-      placeholder: "8.2"
+      placeholder: "8.6"
     validations:
       required: true
   - type: input
     id: plugin-version
     attributes:
       label: Verze pluginu Balíkovna for WooCommerce
-      placeholder: "1.0.0"
+      placeholder: "1.30.0"
     validations:
       required: true
   - type: dropdown
@@ -78,7 +78,7 @@ body:
     id: console
     attributes:
       label: Výpis z konzole prohlížeče
-      description: Pokud je problém v checkoutu, zapněte `WP_DEBUG` a vložte výpisy `[Balíkovna] ...`.
+      description: Pokud je problém v checkoutu, zapněte `WP_DEBUG` a vložte výpisy `[Balikovna] ...`.
       render: shell
   - type: textarea
     id: logs

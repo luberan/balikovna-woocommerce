@@ -10,8 +10,8 @@ final class VersionProfilesTest extends TestCase {
 		$current = balikovna_test_versions( 'current' );
 		$this->assertSame( '6.9', $minimum['wordpress'] );
 		$this->assertSame( '10.8.0', $minimum['woocommerce'] );
-		$this->assertSame( '7.1.2', $current['wordpress'] );
-		$this->assertSame( '11.2.1', $current['woocommerce'] );
+		$this->assertSame( '7.1.5', $current['wordpress'] );
+		$this->assertSame( '11.3.1', $current['woocommerce'] );
 		foreach ( array( $minimum, $current ) as $profile ) {
 			$this->assertMatchesRegularExpression( '/^[a-f0-9]{64}$/', $profile['woocommerce_sha256'] );
 			$this->assertMatchesRegularExpression( '/^[a-f0-9]{40}$/', $profile['wordpress_sha1'] );
@@ -24,6 +24,15 @@ final class VersionProfilesTest extends TestCase {
 		$verified = strpos( $setup, "hash_equals( \$versions['wordpress_sha1'], hash_file( 'sha1', \$wordpress_archive ) )" );
 		$this->assertIsInt( $verified );
 		$this->assertLessThan( strpos( $setup, 'integration_extract( $wordpress_archive' ), $verified );
+
+		$woocommerce = strpos( $setup, "hash_equals( \$versions['woocommerce_sha256'], hash_file( 'sha256', \$woocommerce_archive ) )" );
+		$this->assertIsInt( $woocommerce );
+		$this->assertLessThan( strpos( $setup, 'integration_extract( $woocommerce_archive' ), $woocommerce );
+
+		$baseline = strpos( $setup, "hash_equals( \$release['sha256'], hash_file( 'sha256', \$plugin_archive ) )" );
+		$this->assertIsInt( $baseline );
+		$this->assertLessThan( strpos( $setup, 'integration_extract( $plugin_archive' ), $baseline );
+		$this->assertSame( 3, substr_count( $setup, 'integration_discard( $' ), 'A downloaded archive that fails its checksum is not kept for the next run.' );
 	}
 
 	public function test_unknown_profile_is_rejected_instead_of_running_another_version(): void {

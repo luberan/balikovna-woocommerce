@@ -1,7 +1,39 @@
 <?php
 
+/*
+ * PHPUnit 9 only prints deprecations, and converting all of them would also
+ * fail on PHPUnit's own dependencies. A deprecation raised by a file of this
+ * repository fails the test instead, so every PHP version in the CI matrix
+ * proves the plugin, its bundled library, the tests and the scripts clean.
+ * Everything else is handled exactly as PHPUnit would handle it.
+ *
+ * The pickup directory check loads this file without PHPUnit; errors then keep
+ * the default PHP handling.
+ */
+set_error_handler(
+	static function ( $severity, $message, $file, $line ) {
+		if ( ! ( error_reporting() & $severity ) || ! class_exists( 'PHPUnit\Util\ErrorHandler' ) ) {
+			return false;
+		}
+		if ( E_DEPRECATED === $severity || E_USER_DEPRECATED === $severity ) {
+			$root     = str_replace( '\\', '/', dirname( __DIR__ ) ) . '/';
+			$path     = str_replace( '\\', '/', $file );
+			$relative = 0 === strpos( $path, $root ) ? substr( $path, strlen( $root ) ) : '';
+			if ( '' !== $relative && ! preg_match( '~^(?:vendor|node_modules|build)/~', $relative ) ) {
+				throw new PHPUnit\Framework\Error\Deprecated( $message, $severity, $file, $line );
+			}
+			return false;
+		}
+		return ( new PHPUnit\Util\ErrorHandler( false, true, true, true ) )( $severity, $message, $file, $line );
+	}
+);
+
 define( 'ABSPATH', dirname( __DIR__ ) . '/' );
-define( 'BALIKOVNA_WC_VERSION', '1.26.5' );
+// Read from the plugin file, so the tests never run against a stale version.
+if ( ! preg_match( "/BALIKOVNA_WC_VERSION',\s*'([^']+)'/", (string) file_get_contents( dirname( __DIR__ ) . '/balikovna-woocommerce.php' ), $balikovna_test_version ) ) {
+	throw new RuntimeException( 'Unable to read the plugin version.' );
+}
+define( 'BALIKOVNA_WC_VERSION', $balikovna_test_version[1] );
 define( 'BALIKOVNA_WC_PATH', dirname( __DIR__ ) . '/' );
 define( 'BALIKOVNA_WC_URL', 'https://example.test/wp-content/plugins/balikovna-woocommerce/' );
 define( 'HOUR_IN_SECONDS', 3600 );

@@ -105,6 +105,39 @@ final class TrackingApiTest extends TestCase {
 		$this->assertSame( 'GET', $transport->requests[0]['method'] );
 	}
 
+	public function test_requests_are_signed_bounded_and_never_follow_redirects(): void {
+		$client = $this->client( array( $this->response( 404, '{}' ), $this->response( 500, '{}' ) ), $transport );
+		$client->status_info( 'BA1234567890A' );
+		$client->statuses_overview();
+
+		$this->assertStringStartsWith( Napi_Client::ZSK_SANDBOX . '/', $transport->requests[0]['url'] );
+		$this->assertStringStartsWith( Napi_Client::CIS_SANDBOX . '/', $transport->requests[1]['url'] );
+		foreach ( $transport->requests as $request ) {
+			$args      = $request['args'];
+			$signature = ( new Napi_Authentication( 'public-api-token', 'test-secret' ) )->signature( '1593561601', '74b03f83-04d5-4c60-9ed9-12b6657b4db7' );
+			$this->assertSame( 'public-api-token', $args['headers']['Api-Token'] );
+			$this->assertSame( '1593561601', $args['headers']['Authorization-Timestamp'] );
+			$this->assertSame( 'CP-HMAC-SHA256 nonce="74b03f83-04d5-4c60-9ed9-12b6657b4db7", signature="' . $signature . '"', $args['headers']['Authorization'] );
+			$this->assertSame( 'application/json', $args['headers']['Accept'] );
+			$this->assertArrayNotHasKey( 'Authorization-Content-SHA256', $args['headers'], 'A request without a body has no content hash.' );
+			$this->assertSame( 0, $args['redirection'], 'Credentials are never sent to a redirect target.' );
+			$this->assertSame( 2 * MB_IN_BYTES, $args['limit_response_size'] );
+			$this->assertLessThanOrEqual( 15, $args['timeout'] );
+		}
+
+		$unconfigured = new Napi_Client( new Napi_Authentication( '', '' ), $transport );
+		$this->assertSame( 'not_configured', $unconfigured->statuses_overview()->get_code() );
+		$this->assertCount( 2, $transport->requests, 'Nothing is sent without credentials.' );
+	}
+
+	public function test_rate_limiting_is_a_global_transient_error(): void {
+		$result = $this->client( array( $this->response( 429, '{"message":"Slow down"}' ) ) )->status_info( 'BA1234567890A' );
+
+		$this->assertSame( 'rate_limited', $result->get_code() );
+		$this->assertTrue( $result->is_global() );
+		$this->assertTrue( $result->is_transient() );
+	}
+
 	public function test_status_for_a_different_or_missing_parcel_is_rejected(): void {
 		foreach ( array( 'DR9999999999E', '', null, 123456789, array( 'BA1234567890A' ), 'BA1234567890A<script>' ) as $parcel_id ) {
 			$body = array(

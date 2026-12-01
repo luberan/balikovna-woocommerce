@@ -30,6 +30,27 @@ final class BundledLibraryTest extends TestCase {
 		$this->assertSame( file_get_contents( $root . '/vendor/erusev/parsedown/LICENSE.txt' ), file_get_contents( $path . 'parsedown-license.txt' ) );
 	}
 
+	public function test_bundled_update_checker_is_version_6_and_renders_markdown_only_with_the_scoped_safe_parser(): void {
+		$root = dirname( __DIR__ ) . '/includes/lib/plugin-update-checker/';
+		$this->assertStringContainsString( 'Plugin Update Checker Library 6.0', file_get_contents( $root . 'plugin-update-checker.php' ) );
+		$this->assertFileExists( $root . 'load-v6p0.php' );
+		$this->assertDirectoryDoesNotExist( $root . 'Puc/v5p7', 'The previous version is not shipped next to the current one.' );
+
+		// These local changes carry no "Local patch" comment, so an upgrade of the library could drop them silently.
+		$calls = 0;
+		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS ) );
+		foreach ( $files as $file ) {
+			if ( 'php' !== $file->getExtension() || 'ParsedownModern.php' === $file->getFilename() ) {
+				continue;
+			}
+			$source = file_get_contents( $file->getPathname() );
+			$this->assertDoesNotMatchRegularExpression( '/^use Parsedown;/m', $source, $file->getPathname() . ' must use the scoped parser.' );
+			$calls += substr_count( $source, 'Parsedown::instance()' );
+			$this->assertSame( substr_count( $source, 'Parsedown::instance()' ), substr_count( $source, 'Parsedown::instance()->setSafeMode(true)' ), $file->getPathname() . ' must render in safe mode.' );
+		}
+		$this->assertSame( 3, $calls, 'Release notes, the changelog file and the readme are the three places that render Markdown.' );
+	}
+
 	public function test_bundled_code_has_no_deprecated_fatal_user_errors(): void {
 		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( dirname( __DIR__ ) . '/includes', FilesystemIterator::SKIP_DOTS ) );
 		$count = 0;
@@ -71,7 +92,7 @@ final class BundledLibraryTest extends TestCase {
 			eval( 'class Parsedown { public static function instance() { throw new RuntimeException("Foreign parser used"); } }' );
 		}
 		require_once dirname( __DIR__ ) . '/includes/lib/plugin-update-checker/plugin-update-checker.php';
-		$api = new class extends \YahnisElsts\PluginUpdateChecker\v5p7\Vcs\GitHubApi {
+		$api = new class extends \YahnisElsts\PluginUpdateChecker\v6p0\Vcs\GitHubApi {
 			public function __construct() {}
 			protected function findChangelogName( $directory = null ) { return 'CHANGELOG.md'; }
 			public function getRemoteFile( $path, $ref = 'master' ) { return '![Audit" data-audit="injected](https://example.test/image.png)'; }

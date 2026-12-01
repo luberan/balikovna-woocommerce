@@ -19,16 +19,17 @@ final class ChangelogScriptsTest extends TestCase {
 		}
 	}
 
-	private function runScript( $script, array $arguments ): void {
+	private function runScript( $script, array $arguments, $expected_exit = 0 ): void {
 		$process = proc_open(
-			array_merge( array( PHP_BINARY, dirname( __DIR__ ) . '/.github/scripts/' . $script ), $arguments ),
+			array_merge( array( PHP_BINARY, '-d', 'error_reporting=-1', '-d', 'display_errors=stderr', dirname( __DIR__ ) . '/.github/scripts/' . $script ), $arguments ),
 			array( 1 => array( 'pipe', 'w' ), 2 => array( 'pipe', 'w' ) ),
 			$pipes
 		);
 		$output = stream_get_contents( $pipes[1] ) . stream_get_contents( $pipes[2] );
 		fclose( $pipes[1] );
 		fclose( $pipes[2] );
-		$this->assertSame( 0, proc_close( $process ), $output );
+		$this->assertSame( $expected_exit, proc_close( $process ), $output );
+		$this->assertDoesNotMatchRegularExpression( '/^(?:PHP )?(?:Deprecated|Warning|Notice):/m', $output, 'The script runs clean on this PHP version.' );
 	}
 
 	private function normalize( $changelog ) {
@@ -87,5 +88,24 @@ final class ChangelogScriptsTest extends TestCase {
 		$this->assertStringNotContainsString( '/commit/', $readme );
 		$this->runScript( 'changelog-to-readme.php', array( $this->path, $this->readmePath ) );
 		$this->assertSame( $readme, file_get_contents( $this->readmePath ) );
+	}
+
+	public function test_entry_text_that_looks_like_a_backreference_reaches_the_readme_unchanged(): void {
+		$text = 'keep price $10, ${1} and \\1 literal';
+		file_put_contents(
+			$this->path,
+			"# Changelog\n\n## [2.0.0](https://example.test/compare/v1.0.0...v2.0.0) (2026-10-26)\n\n"
+			. "### Fixes\n\n" . $this->entry( $text, str_repeat( 'a', 40 ) )
+		);
+		file_put_contents( $this->readmePath, "=== Plugin ===\n\n== Changelog ==\n= 0.1.0 =\n* Stale entry.\n\n== Upgrade Notice ==\nKeep notice.\n" );
+		$this->runScript( 'changelog-to-readme.php', array( $this->path, $this->readmePath ) );
+		$this->assertStringContainsString( '* Fixes: ' . $text . "\n", file_get_contents( $this->readmePath ) );
+	}
+
+	public function test_changelog_without_versions_is_left_untouched(): void {
+		$unparsable = "# Changelog\n\nNothing released yet.\n";
+		file_put_contents( $this->path, $unparsable );
+		$this->runScript( 'normalize-changelog.php', array( $this->path ), 1 );
+		$this->assertSame( $unparsable, file_get_contents( $this->path ), 'A file the script cannot parse is not overwritten.' );
 	}
 }

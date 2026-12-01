@@ -1,6 +1,6 @@
 <?php
 /**
- * Společná shipping metoda pro služby České pošty (Balíkovna, Balík Do ruky, Balík Na poštu).
+ * Společná shipping metoda pro služby České pošty (Balíkovna, Balík na adresu, Balíkovna plus, Balík Do ruky, Balík Na poštu).
  *
  * Konkrétní služba je určena podtřídou (statické pole `$service_id`).
  *
@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 abstract class Shipping_Method_Base extends \WC_Shipping_Method {
 
-	/** @var string Service ID musí nastavit podtřída (např. `balikovna`, `cp_do_ruky`, `cp_na_postu`). */
+	/** @var string Service ID musí nastavit podtřída; platné hodnoty jsou klíče Services::all(). */
 	protected static $service_id = '';
 
 	/** @var array Cache konfigurace služby. */
@@ -169,8 +169,8 @@ abstract class Shipping_Method_Base extends \WC_Shipping_Method {
 		}
 
 		if ( ! empty( $this->service['contract_max_weight_kg'] ) ) {
-			$standard = (string) $this->service['max_weight_kg'];
-			$contract = (string) $this->service['contract_max_weight_kg'];
+			$standard = Services::format_weight_kg( $this->service['max_weight_kg'] );
+			$contract = Services::format_weight_kg( $this->service['contract_max_weight_kg'] );
 
 			$this->instance_form_fields['max_weight_kg'] = array(
 				'title'       => __( 'Smluvní limit hmotnosti', 'balikovna-wc' ),
@@ -217,7 +217,7 @@ abstract class Shipping_Method_Base extends \WC_Shipping_Method {
 		return array(
 			Order::META_SERVICE_CODES => $this->service_codes,
 			Order::META_PARCEL_TYPE   => $this->parcel_type,
-			Order::META_MAX_WEIGHT    => Services::weight_limit_kg( $this->id, $this->max_weight_kg ),
+			Order::META_MAX_WEIGHT    => Services::format_weight_kg( Services::weight_limit_kg( $this->id, $this->max_weight_kg ) ),
 		);
 	}
 
@@ -325,9 +325,10 @@ abstract class Shipping_Method_Base extends \WC_Shipping_Method {
 		}
 
 		foreach ( $contents as $item ) {
-			$product  = isset( $item['data'] ) ? $item['data'] : null;
-			$quantity = isset( $item['quantity'] ) ? max( 0, (int) $item['quantity'] ) : 0;
-			if ( ! $product || 0 === $quantity ) {
+			$product = isset( $item['data'] ) ? $item['data'] : null;
+			// Quantities stay fractional: truncating 1.6 units to 1 would understate the weight.
+			$quantity = isset( $item['quantity'] ) && is_numeric( $item['quantity'] ) ? (float) $item['quantity'] : 0.0;
+			if ( ! $product || $quantity <= 0 || ! is_finite( $quantity ) ) {
 				$metrics['weightComplete']     = false;
 				$metrics['dimensionsComplete'] = false;
 				continue;

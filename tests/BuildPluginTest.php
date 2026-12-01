@@ -49,7 +49,7 @@ final class BuildPluginTest extends TestCase {
 
 	private function build(): array {
 		$process = proc_open(
-			array( PHP_BINARY, dirname( __DIR__ ) . '/.github/scripts/build-plugin.php', $this->root ),
+			array( PHP_BINARY, '-d', 'error_reporting=-1', '-d', 'display_errors=stderr', dirname( __DIR__ ) . '/.github/scripts/build-plugin.php', $this->root ),
 			array( 1 => array( 'pipe', 'w' ), 2 => array( 'pipe', 'w' ) ),
 			$pipes
 		);
@@ -57,6 +57,7 @@ final class BuildPluginTest extends TestCase {
 		$output = stream_get_contents( $pipes[1] ) . stream_get_contents( $pipes[2] );
 		fclose( $pipes[1] );
 		fclose( $pipes[2] );
+		$this->assertDoesNotMatchRegularExpression( '/^(?:PHP )?(?:Deprecated|Warning|Notice):/m', $output, 'The build script runs clean on this PHP version.' );
 		return array( proc_close( $process ), $output );
 	}
 

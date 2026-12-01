@@ -64,6 +64,7 @@ class Order {
 		add_action( 'woocommerce_saved_order_items', array( $this, 'refresh_order_summary' ), 10, 1 );
 
 		// Admin order screen.
+		add_filter( 'woocommerce_hidden_order_itemmeta', array( $this, 'hide_internal_item_meta' ) );
 		add_action( 'woocommerce_admin_order_data_after_shipping_address', array( $this, 'admin_after_shipping' ) );
 		add_action( 'woocommerce_process_shop_order_meta', array( $this, 'save_tracking_numbers' ), 35, 2 );
 
@@ -78,6 +79,49 @@ class Order {
 
 		// Customer order details (thank you / my account).
 		add_action( 'woocommerce_order_details_after_order_table', array( $this, 'order_details' ) );
+	}
+
+	/**
+	 * Keep the plugin's own bookkeeping out of the order item meta editor.
+	 *
+	 * WooCommerce prints every item meta row into the order form, underscore
+	 * keys included, and writes all of them back when the order is updated. A
+	 * status synchronized while the order screen was open would be overwritten
+	 * by the value the screen was loaded with. The tracking number has its own
+	 * field; the package weight and contents value stay editable.
+	 *
+	 * @param mixed $hidden Meta keys hidden by WooCommerce and other plugins.
+	 * @return array
+	 */
+	public function hide_internal_item_meta( $hidden ) {
+		return array_values(
+			array_unique(
+				array_merge(
+					is_array( $hidden ) ? $hidden : array(),
+					array(
+						self::META_KEY,
+						self::META_PACKAGE_KEY,
+						self::META_RATE_ID,
+						self::META_CONTENTS_SIGNATURE,
+						self::META_UNIT_WEIGHT,
+						self::META_REQUIRES_SHIPPING,
+						self::META_DATA_VERSION,
+						self::META_TRACKING_NUMBER,
+						self::META_TRACKING_SINCE,
+						self::META_TRACKING_SINCE_NUMBER,
+						self::META_STATUS_CODE,
+						self::META_STATUS_LABEL,
+						self::META_STATUS_EVENT_AT,
+						self::META_STATUS_CHECKED_AT,
+						self::META_STATUS_ATTEMPTED_AT,
+						self::META_STATUS_FAILURES,
+						self::META_STATUS_TRACKING_NUMBER,
+						self::META_STATUS_EVALUATED_CODE,
+						self::META_STATUS_MAPPING_REVISION,
+					)
+				)
+			)
+		);
 	}
 
 	public static function save_point_to_order( \WC_Order $order, array $point, $service_id = 'balikovna' ) {
@@ -238,6 +282,13 @@ class Order {
 		if ( $service ) {
 			self::stamp_tracking_since( $item, $tracking_number );
 		}
+		// The contract limit and service codes were copied from the instance of the method the line was created with.
+		$stored_rate = (string) $item->get_meta( self::META_RATE_ID, true );
+		if ( $service && '' !== $stored_rate && Checkout::service_id_from_rate( $stored_rate ) !== $service_id ) {
+			$item->delete_meta_data( self::META_MAX_WEIGHT );
+			$item->delete_meta_data( self::META_SERVICE_CODES );
+			$item->update_meta_data( self::META_RATE_ID, self::shipping_item_rate_id( $item ) );
+		}
 		if ( ! $service || empty( $service['pickup'] ) || ! is_array( $point ) || ! Points::matches_service( $point, $service_id ) ) {
 			$item->delete_meta_data( self::META_KEY );
 		}
@@ -254,6 +305,7 @@ class Order {
 			$item->delete_meta_data( self::META_RATE_ID );
 			$item->delete_meta_data( self::META_PACKAGE_WEIGHT );
 			$item->delete_meta_data( self::META_MAX_WEIGHT );
+			$item->delete_meta_data( self::META_SERVICE_CODES );
 			$item->delete_meta_data( self::META_PACKAGE_VALUE );
 			$item->delete_meta_data( self::META_CONTENTS_SIGNATURE );
 			$item->delete_meta_data( self::META_PARCEL_TYPE );
@@ -656,13 +708,26 @@ class Order {
 		if ( ! $value ) {
 			return '';
 		}
-		$timestamp = is_numeric( $value ) ? (int) $value : strtotime( (string) $value );
-		if ( ! $timestamp ) {
+		$date_format = function_exists( 'wc_date_format' ) ? wc_date_format() : get_option( 'date_format', 'j. n. Y' );
+		$time_format = function_exists( 'wc_time_format' ) ? wc_time_format() : get_option( 'time_format', 'H:i' );
+		if ( is_numeric( $value ) ) {
+			return (int) $value > 0 ? (string) wp_date( $date_format . ' ' . $time_format, (int) $value, wp_timezone() ) : '';
+		}
+
+		$value         = trim( (string) $value );
+		$carrier_zone  = new \DateTimeZone( 'Europe/Prague' );
+		$has_time      = ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value );
+		$carrier_value = $has_time ? $value : $value . ' 12:00:00';
+		try {
+			// An offset in the value wins; a value without one is Czech local time.
+			$date = new \DateTimeImmutable( $carrier_value, $carrier_zone );
+		} catch ( \Exception $error ) {
 			return '';
 		}
-		$format  = function_exists( 'wc_date_format' ) ? wc_date_format() : get_option( 'date_format', 'j. n. Y' );
-		$format .= ' ' . ( function_exists( 'wc_time_format' ) ? wc_time_format() : get_option( 'time_format', 'H:i' ) );
-		return wp_date( $format, $timestamp, wp_timezone() );
+		// A day reported without a time is shown as that day: converting it would invent a time and could move the date.
+		return $has_time
+			? (string) wp_date( $date_format . ' ' . $time_format, $date->getTimestamp(), wp_timezone() )
+			: (string) wp_date( $date_format, $date->getTimestamp(), $carrier_zone );
 	}
 
 	public function save_tracking_numbers( $order_id, $order_or_post = null ) {

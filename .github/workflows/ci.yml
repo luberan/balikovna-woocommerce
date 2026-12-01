@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ["7.4", "8.2", "8.3", "8.4", "8.5"]
+        php: ["7.4", "8.2", "8.3", "8.4", "8.5", "8.6"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Setup PHP ${{ matrix.php }}
@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ["7.4", "8.2", "8.3", "8.4", "8.5"]
+        php: ["7.4", "8.2", "8.3", "8.4", "8.5", "8.6"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Setup PHP ${{ matrix.php }}
@@ -75,23 +75,23 @@ jobs:
       - name: Run WordPress and PHP compatibility checks
         run: composer lint
       - name: Analyse production PHP types
-        if: matrix.php == '8.5'
+        if: matrix.php == '8.6'
         run: composer analyse
       - name: Setup Node.js for JavaScript checks
-        if: matrix.php == '8.5'
+        if: matrix.php == '8.6'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
       - name: Check JavaScript syntax
-        if: matrix.php == '8.5'
+        if: matrix.php == '8.6'
         run: >-
           find assets/js -type f -name "*.js" -print0 |
           xargs -0 -n1 node --check
       - name: Test JavaScript security behavior
-        if: matrix.php == '8.5'
+        if: matrix.php == '8.6'
         run: node --test tests/js/*.test.cjs
       - name: Verify translation template
-        if: matrix.php == '8.5'
+        if: matrix.php == '8.6'
         run: |
           php -d error_reporting=8191 vendor/wp-cli/wp-cli/php/boot-fs.php i18n make-pot . /tmp/balikovna-wc.pot \
             --slug=balikovna-woocommerce \
@@ -101,7 +101,7 @@ jobs:
             --file-comment="Translation template for Balíkovna for WooCommerce."
           php .github/scripts/check-pot.php languages/balikovna-wc.pot /tmp/balikovna-wc.pot
       - name: Verify generated metadata and release staging
-        if: matrix.php == '8.5'
+        if: matrix.php == '8.6'
         run: |
           php .github/scripts/build-plugin.php
 
@@ -117,6 +117,9 @@ jobs:
           - {profile: current, php: "7.4", storage: hpos, database: mariadb}
           - {profile: current, php: "8.5", storage: cpt, database: mariadb}
           - {profile: current, php: "8.5", storage: hpos, database: mariadb}
+          # WordPress core does not yet pass its own tests on PHP 8.6, so 8.5 stays next to it.
+          - {profile: current, php: "8.6", storage: cpt, database: mariadb}
+          - {profile: current, php: "8.6", storage: hpos, database: mariadb}
           - {profile: minimum, php: "7.4", storage: cpt, database: mariadb}
           - {profile: minimum, php: "7.4", storage: hpos, database: mariadb}
           # Order writes rely on InnoDB row locks, which MySQL and MariaDB implement separately.
@@ -179,7 +182,7 @@ jobs:
           set -e -o pipefail
           php vendor/phpunit/phpunit/phpunit --configuration phpunit.integration.xml.dist 2>&1 | tee build/integration.log
       - name: Verify upgrade from the published ZIP
-        if: matrix.profile == 'current' && matrix.php == '8.5'
+        if: matrix.profile == 'current' && matrix.php != '7.4'
         env:
           BALIKOVNA_TEST_SITE: /tmp/balikovna-integration-upgrade
           BALIKOVNA_TEST_DB_NAME: balikovna_test_ci_upgrade
@@ -193,6 +196,13 @@ jobs:
       - name: Test Classic and Block checkout in Chromium
         timeout-minutes: 15
         run: npm run test:e2e
+      - name: Require a PHP log without plugin errors
+        run: |
+          log="$BALIKOVNA_TEST_SITE/wp-content/debug.log"
+          if [ -f "$log" ] && grep -F "/plugins/balikovna-woocommerce/" "$log"; then
+            echo "::error::The plugin logged PHP errors during the integration or browser tests."
+            exit 1
+          fi
       - name: Show integration failure logs
         if: failure()
         run: |

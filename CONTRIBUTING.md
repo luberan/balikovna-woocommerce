@@ -22,14 +22,15 @@ Otevřete issue typu „Feature request" s popisem use-case a alternativ, které
 
 1. Forkněte repozitář a vytvořte větev z `main` (`git checkout -b feat/short-name`).
 2. Držte se WordPress coding standards (PSR-12 pro nové soubory je také OK, ale dodržujte styl okolního kódu).
-3. PHP kód cílí na **PHP 7.4+** (testováno proti aktuální stabilní větvi 8.5), WordPress 6.9+, WooCommerce 10.8+.
+3. PHP kód cílí na **PHP 7.4+** (testováno proti aktuální stabilní větvi 8.6), WordPress 6.9+, WooCommerce 10.8+.
 4. Žádné nové runtime závislosti bez diskuse v issue.
 5. Texty viditelné uživateli vždy přes `__()` / `_e()` s textdomain `balikovna-wc` a po přidání spusťte regeneraci POT:
    ```
    composer pot
    ```
-6. Commit message v angličtině, imperativ, krátký první řádek (max 72 znaků), volitelně rozšířený popis.
-7. PR popíše motivaci, dopad, kompatibilitu (klasický vs. Block Checkout, HPOS) a screen/GIF u UI změn.
+6. Commit message v angličtině, imperativ, krátký první řádek (max 72 znaků), volitelně rozšířený popis. PR se slučují jako squash a jeho název se stane commitem v `main`, proto musí mít název PR tvar [Conventional Commits](https://www.conventionalcommits.org/) (`fix: …`, `feat: …`, `compat: …`, `docs: …`, `chore: …`). Podle typu se rozhoduje, jestli změna vytvoří nové vydání a do které části changelogu patří; `chore`, `ci`, `test` a `style` vydání nevytvářejí.
+7. Changelog needitujte ručně: [CHANGELOG.md](CHANGELOG.md) i sekci Changelog v [readme.txt](readme.txt) generuje Release Please z názvů sloučených PR.
+8. PR popíše motivaci, dopad, kompatibilitu (klasický vs. Block Checkout, HPOS) a screen/GIF u UI změn.
 
 ## Spuštění lokálně
 

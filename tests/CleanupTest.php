@@ -111,6 +111,10 @@ final class CleanupTest extends TestCase {
 			'balikovna_wc_points_post_office_v2_07' => array( 'P07000' => array( 'id' => 'P07000' ) ),
 			'balikovna_wc_tracking_pending_batch' => array( 'orders' => array( 1 ) ),
 			'balikovna_wc_tracking_failed_orders' => array( 1 => array( 'count' => 1 ) ),
+			'balikovna_wc_tracking_sync_lock' => array( 'token' => 'owner', 'expires' => time() + 60 ),
+			'balikovna_wc_tracking_diagnostics' => array( 'last_success_at' => time() ),
+			'balikovna_wc_tracking_order_page' => array( 'page' => 2 ),
+			'external_updates-balikovna-woocommerce' => array( 'checked' => time() ),
 			'woocommerce_balikovna_1_settings' => array( 'cost' => '79' ),
 			'unrelated_option' => 'preserve',
 		);
@@ -125,6 +129,21 @@ final class CleanupTest extends TestCase {
 		as_schedule_single_action( time(), Tracking_Scheduler::POINTS_HOOK, array( 'BALIKOVNY' ), Tracking_Scheduler::GROUP, true );
 		Cleanup::site();
 		$this->assertFalse( get_option( 'balikovna_wc_tracking_settings' ) );
+		// Every option the plugin writes, named by the class that owns it.
+		foreach (
+			array(
+				Balikovna_WC\Tracking_Settings::OPTION_NAME,
+				Balikovna_WC\Status_Dictionary::OPTION_NAME,
+				Balikovna_WC\Shipment_Synchronizer::LOCK_OPTION,
+				Balikovna_WC\Shipment_Synchronizer::DIAGNOSTICS_OPTION,
+				Balikovna_WC\Shipment_Synchronizer::PENDING_OPTION,
+				Balikovna_WC\Shipment_Synchronizer::FAILURES_OPTION,
+				Balikovna_WC\Eligible_Orders::CURSOR_OPTION,
+				'external_updates-balikovna-woocommerce',
+			) as $name
+		) {
+			$this->assertFalse( get_option( $name ), $name );
+		}
 		$this->assertFalse( get_option( 'balikovna_wc_points_balikovny_v1_stale' ) );
 		$this->assertFalse( get_transient( 'balikovna_wc_points_balikovny_v1' ) );
 		$this->assertFalse( get_transient( 'balikovna_wc_points_balikovny_v2_retry_after' ) );
