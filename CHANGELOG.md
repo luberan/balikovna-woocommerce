@@ -2,7 +2,6 @@
 
 ## [1.30.1](https://github.com/luberan/balikovna-woocommerce/compare/v1.30.0...v1.30.1) (2026-12-01)
 
-
 ### 🐛 Opravy chyb
 
 * accept API credentials pasted with spaces or line breaks ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
@@ -14,7 +13,6 @@
 * resolve the December 2026 review findings and support PHP 8.6 ([#83](https://github.com/luberan/balikovna-woocommerce/issues/83)) ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
 * show carrier status times in Czech time and a date-only status without a time ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
 * store weight limits with a decimal point in every locale ([1117399](https://github.com/luberan/balikovna-woocommerce/commit/1117399fa3eeb4690b7bae3fb9f54cddb8efaf58))
-
 
 ### 🔧 Kompatibilita
 
