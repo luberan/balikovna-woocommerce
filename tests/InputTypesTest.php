@@ -48,7 +48,7 @@ final class InputTypesTest extends TestCase {
 	}
 
 	private function ajax( array $post ) {
-		$_POST = array_merge( array( 'nonce' => 'valid-nonce' ), $post );
+		$_POST = array_merge( array( 'nonce' => wp_create_nonce( Balikovna_WC\Checkout::NONCE_ACTION ) ), $post );
 		try {
 			Checkout::instance()->ajax_set_point();
 		} catch ( Balikovna_Test_Json_Response $response ) {
@@ -117,7 +117,7 @@ final class InputTypesTest extends TestCase {
 	public function test_admin_tracking_number_must_be_a_single_value(): void {
 		$item  = new WC_Order_Item_Shipping( 'balikovna_plus', '4', array( Order::META_TRACKING_NUMBER => 'DR1111111111C' ), 10 );
 		$_POST = array(
-			Order::TRACKING_NONCE_NAME   => 'valid-nonce',
+			Order::TRACKING_NONCE_NAME   => wp_create_nonce( Order::TRACKING_NONCE_ACTION ),
 			'balikovna_tracking_numbers' => array( '10' => array( 'DR1234567890E' ) ),
 		);
 
@@ -161,7 +161,7 @@ final class InputTypesTest extends TestCase {
 		$GLOBALS['balikovna_test_options'][ Status_Dictionary::OPTION_NAME ] = array( 'updated_at' => time(), 'statuses' => $dictionary, 'last_error' => array() );
 		$group_key = array_key_first( Tracking_Settings::status_groups( $dictionary ) );
 		$_POST     = array(
-			'_wpnonce'           => 'valid-nonce',
+			'_wpnonce'           => wp_create_nonce( 'woocommerce-settings' ),
 			'balikovna_tracking' => array(
 				'order_statuses' => array( 'wc-processing' ),
 				'mapping_groups' => array( $group_key => array( 'wc-completed' ) ),

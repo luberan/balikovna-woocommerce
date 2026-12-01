@@ -259,13 +259,13 @@ class Tracking_Settings {
 		if ( ! empty( $input['clear_api_token'] ) ) {
 			$api_token = '';
 		} elseif ( isset( $input['api_token'] ) && is_scalar( $input['api_token'] ) && '' !== trim( (string) $input['api_token'] ) ) {
-			$api_token = self::limit( sanitize_text_field( (string) $input['api_token'] ), 160 );
+			$api_token = self::limit( self::credential( $input['api_token'] ), 160 );
 		}
 		$secret_key = isset( $existing['secret_key'] ) ? (string) $existing['secret_key'] : '';
 		if ( ! empty( $input['clear_secret'] ) ) {
 			$secret_key = '';
 		} elseif ( isset( $input['secret_key'] ) && is_scalar( $input['secret_key'] ) && '' !== trim( (string) $input['secret_key'] ) ) {
-			$secret_key = self::limit( sanitize_text_field( (string) $input['secret_key'] ), 512 );
+			$secret_key = self::limit( self::credential( $input['secret_key'] ), 512 );
 		}
 
 		$selected_orders = array();
@@ -453,6 +453,16 @@ class Tracking_Settings {
 			}
 		}
 		return $mappings;
+	}
+
+	/**
+	 * Credentials contain no whitespace; a value pasted with a line break or spaces must still work.
+	 *
+	 * @param mixed $value Posted credential.
+	 * @return string
+	 */
+	private static function credential( $value ) {
+		return (string) preg_replace( '/\s+/', '', sanitize_text_field( (string) $value ) );
 	}
 
 	private static function limit( $value, $length ) {

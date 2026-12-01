@@ -6,9 +6,8 @@ use Balikovna_WC\Export;
 use Balikovna_WC\Order;
 use Balikovna_WC\Points;
 use Balikovna_WC\Tracking_Settings;
-use PHPUnit\Framework\TestCase;
 
-final class WorkflowRegressionTest extends TestCase {
+final class WorkflowRegressionTest extends Balikovna_Integration_Test_Case {
 	private $created = array();
 	private $products = array();
 

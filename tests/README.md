@@ -15,9 +15,17 @@ npm ci --ignore-scripts
 npm run test:js
 ```
 
-Po úpravě translatovatelných řetězců spusťte `composer pot`. Při aktualizaci uzamčeného Parsedown spusťte `php .github/scripts/vendor-parsedown.php`; výsledný namespacovaný soubor, manifest a licence jsou součástí distribuce a kontrolují se proti Composer locku. Při aktualizaci Plugin Update Checkeru zachovejte lokální úpravy označené `Local patch`; `composer lint` kontroluje kompatibilitu přibalených knihoven s PHP 7.4+.
+Po úpravě translatovatelných řetězců spusťte `composer pot`. Při aktualizaci uzamčeného Parsedown spusťte `php .github/scripts/vendor-parsedown.php`; výsledný namespacovaný soubor, manifest a licence jsou součástí distribuce a kontrolují se proti Composer locku. Při aktualizaci Plugin Update Checkeru zachovejte lokální úpravy označené `Local patch` i neoznačené použití namespacovaného Parsedownu v safe mode (`Autoloader.php`, `Vcs/Api.php`, `Vcs/GitHubApi.php`, `vendor/Parsedown.php`, `vendor/PucReadmeParser.php`); nejspolehlivější je porovnat přibalenou verzi s čistým upstreamem téže verze a rozdíl přenést. Verzi knihovny a obě úpravy hlídá `BundledLibraryTest`; `composer lint` kontroluje kompatibilitu přibalených knihoven s PHP 7.4+.
 
 `composer build` vytvoří `build/balikovna-woocommerce/` i `build/balikovna-woocommerce.zip` stejným postupem jako release workflow. Normalizace changelogu mění jen balíček, nikoli zdrojové soubory. Regresní testy kontrolují obsah a kořen ZIPu, licence, vyloučení vývojových souborů, přestavění bez pozůstatků a odmítnutí nesouhlasících verzí.
+
+## Varování a deprekace PHP
+
+Jednotkové testy selžou při každém varování a také při deprekaci, kterou vyvolá soubor tohoto repozitáře (plugin, přibalená knihovna, testy, skripty); deprekace z `vendor/` se jen vypíší, protože je používá i samotný PHPUnit. Díky tomu každá verze PHP v CI matici skutečně ověřuje, že je kód pro ni čistý. Testy build a changelog skriptů kontrolují totéž na jejich výstupu.
+
+Integrační testy selžou, když plugin během testu vyvolá varování, upozornění nebo deprekaci. Deprekace jádra PHP se přičítá pluginu jen tehdy, když je přímo v jeho souboru: WordPress ani WooCommerce nemusí být na nejnovějším PHP čisté. Po browserových testech CI navíc zkontroluje, že `wp-content/debug.log` neobsahuje chybu ze souboru pluginu.
+
+Testovací stuby ověřují nonce proti konkrétní akci, oprávnění lze odepřít přes `$GLOBALS['balikovna_test_denied_caps']`, hooky se volají podle priority a `wc_get_weight()` / `wc_get_dimension()` převádějí z jednotek nastavených v `$GLOBALS['balikovna_test_weight_unit']` a `$GLOBALS['balikovna_test_dimension_unit']`.
 
 ## Bezpečnost vývojových závislostí
 
@@ -35,12 +43,12 @@ Potřebujete PHP s `mysqli`, `pdo_mysql`, `curl`, `zip`, `mbstring`, `openssl` a
 
 | Profil | WordPress | WooCommerce | PHP v CI | Úložiště |
 |---|---|---|---|---|
-| `current` (výchozí) | 7.1.2 | 11.2.1 | 7.4, 8.5 | CPT, HPOS |
+| `current` (výchozí) | 7.1.5 | 11.3.1 | 7.4, 8.5, 8.6 | CPT, HPOS |
 | `minimum` | 6.9 | 10.8.0 | 7.4 | CPT, HPOS |
 
 Profil se vybírá přes `BALIKOVNA_TEST_VERSION_PROFILE`. Integrační test porovnává skutečně načtené verze a režim úložiště s vybraným profilem, nestačí tedy pouze označení jobu. Pro jiný profil nebo režim úložiště použijte nový testovací adresář a databázi.
 
-Frameworkové stuby `php-stubs/*` se neaktualizují samostatnými Dependabot PR. Při změně aktuálního WordPressu/WooCommerce aktualizujte společně Composer stuby a lock, profil v [versions.json](versions.json), SHA-256 odpovídajícího WooCommerce GitHub release ZIPu, metadata, dokumentaci a regresní testy. Minimální profil se tím nemění.
+Frameworkové stuby `php-stubs/*` se neaktualizují samostatnými Dependabot PR. Při změně aktuálního WordPressu/WooCommerce aktualizujte společně Composer stuby a lock, profil v [versions.json](versions.json), SHA-256 odpovídajícího WooCommerce GitHub release ZIPu, metadata, dokumentaci a regresní testy. Minimální profil se tím nemění. Stuby WordPressu nevycházejí pro každé opravné vydání; stačí, aby patřily do stejné větve `X.Y` jako testovaný WordPress a nebyly novější.
 
 Příklad pro Bash:
 
@@ -68,7 +76,7 @@ Na Windows použijte ekvivalentní `$env:BALIKOVNA_TEST_*` proměnné ve stejné
 
 ## Upgrade distribučního ZIPu
 
-CI pro `current` / PHP 8.5 ověřuje upgrade v CPT i HPOS, vždy v další samostatné instalaci a databázi. Příklad pro Bash:
+CI pro `current` / PHP 8.5 a 8.6 ověřuje upgrade v CPT i HPOS, vždy v další samostatné instalaci a databázi. Příklad pro Bash:
 
 ```sh
 export BALIKOVNA_TEST_SITE=/tmp/balikovna-upgrade-local

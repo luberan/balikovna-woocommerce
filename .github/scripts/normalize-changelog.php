@@ -28,9 +28,19 @@ if ( ! is_file( $path ) ) {
 	exit( 1 );
 }
 
-$contents = str_replace( array( "\r\n", "\r" ), "\n", (string) file_get_contents( $path ) );
+$contents = file_get_contents( $path );
+if ( false === $contents ) {
+	fwrite( STDERR, 'Unable to read changelog: ' . $path . PHP_EOL );
+	exit( 1 );
+}
+$contents = str_replace( array( "\r\n", "\r" ), "\n", $contents );
 preg_match_all( '/^## \[?\d+\.\d+\.\d+\]?.*?(?=^## \[?\d+\.\d+\.\d+\]?|\z)/ms', $contents, $sectionMatches );
 $sections = $sectionMatches[0];
+if ( ! $sections ) {
+	// Writing the result would replace the file with an empty changelog.
+	fwrite( STDERR, 'No changelog versions found in ' . $path . PHP_EOL );
+	exit( 1 );
+}
 
 $remaining = array();
 foreach ( $sections as $section ) {

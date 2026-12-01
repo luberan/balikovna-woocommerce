@@ -169,7 +169,8 @@ class Blocks {
 			);
 		}
 
-		$point = isset( $payload['point'] ) && is_array( $payload['point'] ) ? $payload['point'] : array();
+		// Same treatment as the classic checkout request, so filters never receive raw request values.
+		$point = isset( $payload['point'] ) && is_array( $payload['point'] ) ? map_deep( $payload['point'], 'sanitize_text_field' ) : array();
 		$phone = isset( $point['phone'] ) ? $point['phone'] : '';
 		$point = Points::validate( $point, $chosen[ $package_key ]['serviceId'] );
 		if ( is_wp_error( $point ) ) {

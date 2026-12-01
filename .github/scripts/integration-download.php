@@ -41,7 +41,10 @@ function integration_download_is_transient( int $errno, int $status ): bool {
  */
 function integration_transfer( string $url, string $path ): array {
 	$stream = fopen( $path, 'wb' );
-	$curl   = curl_init( $url );
+	if ( false === $stream ) {
+		return array( false, 'Cannot open ' . $path . ' for writing.', CURLE_WRITE_ERROR, 0 );
+	}
+	$curl = curl_init( $url );
 	curl_setopt_array(
 		$curl,
 		array(
@@ -57,7 +60,10 @@ function integration_transfer( string $url, string $path ): array {
 	);
 	$success = (bool) curl_exec( $curl );
 	$result  = array( $success, curl_error( $curl ), curl_errno( $curl ), (int) curl_getinfo( $curl, CURLINFO_RESPONSE_CODE ) );
-	fclose( $stream );
+	// PHP 8.6 reports a failed flush here; an archive that was not fully written must not be kept.
+	if ( ! fclose( $stream ) && $success ) {
+		return array( false, 'Cannot write ' . $path . '.', CURLE_WRITE_ERROR, $result[3] );
+	}
 	return $result;
 }
 

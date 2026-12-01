@@ -28,7 +28,8 @@ Closes #
 - [ ] PHP lint prošel (`php -l` na všech upravených souborech).
 - [ ] Regresní testy a standardy prošly (`composer test && composer lint`).
 - [ ] Otestováno na čerstvé instalaci WP + WC.
-- [ ] Aktualizován `readme.txt` (changelog), případně `README.md`.
+- [ ] Název PR má tvar Conventional Commits (`fix: …`, `feat: …`, `compat: …`); changelog se generuje z něj.
+- [ ] Aktualizována dokumentace (`README.md`, popisné části `readme.txt`), pokud se mění chování.
 
 ## Screenshoty / GIFy (UI změny)
 

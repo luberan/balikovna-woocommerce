@@ -52,7 +52,19 @@ foreach ( $sections as $section ) {
 $newSection = rtrim( implode( "\n", $output ) ) . "\n";
 $pattern    = '/^== Changelog ==\s*$.*?(?=^== |\z)/ms';
 if ( preg_match( $pattern, $readme ) ) {
-	$readme = preg_replace( $pattern, rtrim( $newSection ) . "\n\n", $readme, 1 );
+	// A callback keeps "$1" or "\1" in an entry literal; a replacement string would read them as backreferences.
+	$readme = preg_replace_callback(
+		$pattern,
+		static function () use ( $newSection ) {
+			return rtrim( $newSection ) . "\n\n";
+		},
+		$readme,
+		1
+	);
+	if ( null === $readme ) {
+		fwrite( STDERR, "Unable to replace the readme changelog.\n" );
+		exit( 1 );
+	}
 } else {
 	$readme = rtrim( $readme ) . "\n\n" . $newSection;
 }

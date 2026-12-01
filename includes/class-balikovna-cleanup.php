@@ -13,7 +13,7 @@ require_once __DIR__ . '/class-balikovna-tracking-scheduler.php';
 
 class Cleanup {
 
-	// Plugin Update Checker 5 names its cron hook puc_cron_check_updates-{slug}.
+	// Plugin Update Checker names its cron hook puc_cron_check_updates-{slug}.
 	const UPDATE_CRON_HOOK = 'puc_cron_check_updates-balikovna-woocommerce';
 
 	/**

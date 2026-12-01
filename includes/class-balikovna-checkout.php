@@ -393,8 +393,14 @@ class Checkout {
 			return Services::normalize_recipient_phone( $phone );
 		}
 
+		// Only points of the currently chosen rates count. The others are skipped here instead of
+		// being pruned from the session: the picker on the page would keep showing them.
 		$phones = array();
-		foreach ( self::get_session_selections() as $selection ) {
+		$chosen = self::chosen_pickup_services();
+		foreach ( self::get_session_selections( false ) as $package_key => $selection ) {
+			if ( ! isset( $chosen[ $package_key ] ) || $chosen[ $package_key ]['rateId'] !== $selection['rateId'] ) {
+				continue;
+			}
 			if ( $service_ids && ! in_array( $selection['serviceId'], $service_ids, true ) ) {
 				continue;
 			}
@@ -408,6 +414,10 @@ class Checkout {
 	}
 
 	public static function apply_session_phone_to_order( $order, array $service_ids ) {
+		// An order shipped by another carrier is not ours to reformat.
+		if ( ! $service_ids ) {
+			return;
+		}
 		if ( ! is_object( $order ) || ! is_callable( array( $order, 'get_billing_phone' ) ) || ! is_callable( array( $order, 'set_billing_phone' ) ) ) {
 			return;
 		}

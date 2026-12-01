@@ -682,9 +682,13 @@ final class TrackingSynchronizationTest extends TestCase {
 	}
 
 	public function test_api_incompatible_legacy_tracking_number_is_not_endless_work(): void {
-		$order = $this->order( array( $this->item( 'ABCDEFGHIJKLMNOP' ) ) );
+		// The fixture order is dated relative to this fixed clock; the system clock would put it outside the window.
+		$clock = function () {
+			return 1786521600;
+		};
 
-		$this->assertFalse( ( new Eligible_Orders() )->has_work( $order, $this->settings() ) );
+		$this->assertFalse( ( new Eligible_Orders( $clock ) )->has_work( $this->order( array( $this->item( 'ABCDEFGHIJKLMNOP' ) ) ), $this->settings() ) );
+		$this->assertTrue( ( new Eligible_Orders( $clock ) )->has_work( $this->order( array( $this->item( 'BA1234567890A' ) ) ), $this->settings() ), 'A number the API accepts is work in the same window.' );
 	}
 
 	public function test_lock_heartbeat_extends_expiry_during_a_long_batch(): void {
@@ -1063,5 +1067,63 @@ final class TrackingSynchronizationTest extends TestCase {
 		$this->assertCount( 0, $transport->requests );
 		$this->assertSame( 'unsupported_database', $sync->diagnostics()['last_error']['code'] );
 		$this->assertFalse( get_option( Shipment_Synchronizer::LOCK_OPTION, false ) );
+	}
+
+	public function test_disabled_or_unconfigured_tracking_never_calls_the_api(): void {
+		$order = $this->order( array( $this->item( 'BA1234567890A' ) ), 'processing', time() );
+		foreach ( array( array( 'enabled' => false ), array( 'api_token' => '' ), array( 'secret_key' => '' ) ) as $overrides ) {
+			$this->prepare_batch( array( $order ) );
+			$GLOBALS['balikovna_test_options'][ Tracking_Settings::OPTION_NAME ] = $this->settings( $overrides );
+			$sync = $this->synchronizer( array( $this->response( '91', '00', 'DORUČENO' ) ), $transport );
+
+			$result = $sync->run_batch();
+
+			$this->assertTrue( $result['skipped'], json_encode( $overrides ) );
+			$this->assertCount( 0, $transport->requests, json_encode( $overrides ) );
+		}
+	}
+
+	public function test_rate_limit_stops_the_batch_and_is_reported_in_diagnostics(): void {
+		$first  = $this->order( array( $this->item( 'BA1234567890A' ) ), 'processing', time(), 100 );
+		$second = $this->order( array( $this->item( 'BA1234567891A', array(), 11 ) ), 'processing', time(), 101 );
+		$this->prepare_batch( array( $first, $second ) );
+		$sync = $this->synchronizer(
+			array( array( 'response' => array( 'code' => 429 ), 'body' => '{"message":"Too many requests"}' ), $this->response( '91', '00', 'DORUČENO', 'BA1234567891A' ) ),
+			$transport
+		);
+
+		$result = $sync->run_batch();
+
+		$this->assertInstanceOf( Napi_Error::class, $result );
+		$this->assertSame( 'rate_limited', $result->get_code() );
+		$this->assertCount( 1, $transport->requests, 'The next parcel is not requested after the carrier throttles.' );
+		$this->assertSame( 'rate_limited', $sync->diagnostics()['last_error']['code'] );
+		$this->assertSame( '', $first->get_shipping_methods()[0]->get_meta( Order::META_STATUS_FAILURES ), 'Throttling is not a failure of the parcel.' );
+	}
+
+	public function test_mapping_never_reopens_closed_orders_or_moves_backwards(): void {
+		$mapper   = new Order_Status_Mapper( new Balikovna_Test_Write_Guard() );
+		$settings = $this->settings( array( 'status_mappings' => array( '44/01' => 'wc-shipped', '81/00' => 'wc-ready-pickup', '91/00' => 'wc-completed' ) ) );
+		$order_in = function ( $status, $code, $label ) {
+			return $this->order( array( $this->item( 'BA1234567890A', array( Order::META_STATUS_CODE => $code, Order::META_STATUS_LABEL => $label ) ) ), $status );
+		};
+
+		foreach ( array( 'cancelled', 'refunded', 'failed' ) as $closed ) {
+			$order = $order_in( $closed, '91/00', 'DORUČENO' );
+			$this->assertSame( '', $mapper->apply( $order, Order::get_shipments( $order ), $settings ), $closed );
+			$this->assertSame( array(), $order->status_updates, $closed );
+		}
+
+		$completed = $order_in( 'completed', '44/01', 'V PŘEPRAVĚ' );
+		$this->assertSame( '', $mapper->apply( $completed, Order::get_shipments( $completed ), $settings ), 'A completed order is never reopened.' );
+		$this->assertSame( array(), $completed->status_updates );
+
+		$ready = $order_in( 'ready-pickup', '44/01', 'V PŘEPRAVĚ' );
+		$this->assertSame( '', $mapper->apply( $ready, Order::get_shipments( $ready ), $settings ), 'A later carrier state never moves the order back.' );
+		$this->assertSame( array(), $ready->status_updates );
+
+		$shipped = $order_in( 'shipped', '81/00', 'ULOŽENO' );
+		$this->assertSame( 'wc-ready-pickup', $mapper->apply( $shipped, Order::get_shipments( $shipped ), $settings ) );
+		$this->assertSame( array( 'ready-pickup' ), $shipped->status_updates );
 	}
 }

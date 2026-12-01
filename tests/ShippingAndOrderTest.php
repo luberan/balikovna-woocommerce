@@ -183,6 +183,51 @@ final class ShippingAndOrderTest extends TestCase {
 		$this->assertNull( $method->cost_for( $package( new Balikovna_Test_Product( 10, array( 40, 30, 20 ) ), 'SK' ) ) );
 	}
 
+	public function test_fractional_quantities_count_in_full_toward_the_limits(): void {
+		$method  = new Balikovna_Test_Shipping_Method();
+		$package = function ( $quantity ) {
+			return array(
+				'destination' => array( 'country' => 'CZ' ),
+				'contents'    => array( array( 'data' => new Balikovna_Test_Product( 10, array( 20, 10, 5 ) ), 'quantity' => $quantity ) ),
+			);
+		};
+
+		$this->assertSame( 79.0, $method->cost_for( $package( 1.5 ) ) );
+		$this->assertNull( $method->cost_for( $package( 1.6 ) ), '1.6 units of 10 kg exceed the 15 kg limit.' );
+		$this->assertSame( 79.0, $method->missing_metrics( 'weight' )->cost_for( $package( '0.5' ) ), 'Half a unit still has a known weight.' );
+		$this->assertNull( $method->missing_metrics( 'weight' )->cost_for( $package( 'two' ) ), 'A non-numeric quantity has no known weight.' );
+	}
+
+	public function test_limits_and_snapshots_convert_from_the_store_units(): void {
+		$GLOBALS['balikovna_test_weight_unit']    = 'g';
+		$GLOBALS['balikovna_test_dimension_unit'] = 'mm';
+		try {
+			$method  = new Balikovna_Test_Shipping_Method();
+			$package = function ( $grams, array $millimetres ) {
+				return array(
+					'destination' => array( 'country' => 'CZ' ),
+					'contents'    => array( array( 'data' => new Balikovna_Test_Product( $grams, $millimetres ), 'quantity' => 1, 'line_total' => 100, 'line_tax' => 0 ) ),
+				);
+			};
+
+			$this->assertSame( 79.0, $method->cost_for( $package( 10000, array( 400, 300, 200 ) ) ), '10 kg in a 40 x 30 x 20 cm parcel fits.' );
+			$this->assertNull( $method->cost_for( $package( 16000, array( 400, 300, 200 ) ) ), '16 kg exceeds the 15 kg limit.' );
+			$this->assertNull( $method->cost_for( $package( 10000, array( 510, 300, 200 ) ) ), '51 cm exceeds the 50 cm limit.' );
+			$method->resolve( "5|79\n10|119\n15|159", 1 );
+			$this->assertSame( 119.0, $method->cost_for( $package( 7500, array( 400, 300, 200 ) ), 'balikovna', '', '', 'weight' ), 'The weight table is in kilograms.' );
+
+			$item = new WC_Order_Item_Shipping( 'balikovna_na_adresu', '4' );
+			Order::instance()->add_shipping_item_metadata( $item, '0', $package( 2500, array( 100, 100, 100 ) ), new WC_Order() );
+			$this->assertSame( '2.500000', $item->get_meta( Order::META_PACKAGE_WEIGHT ) );
+
+			$line = new WC_Order_Item_Product();
+			Order::instance()->snapshot_line_item_weight( $line, 'key', array( 'data' => new Balikovna_Test_Product( 2500, array( 100, 100, 100 ) ) ), new WC_Order() );
+			$this->assertSame( '2.500000', $line->get_meta( Order::META_UNIT_WEIGHT ) );
+		} finally {
+			unset( $GLOBALS['balikovna_test_weight_unit'], $GLOBALS['balikovna_test_dimension_unit'] );
+		}
+	}
+
 	public function test_package_dimensions_bound_all_units_instead_of_only_one_product(): void {
 		$method = new Balikovna_Test_Shipping_Method();
 		$package = array( 'destination' => array( 'country' => 'CZ' ), 'contents' => array( array( 'data' => new Balikovna_Test_Product( 1, array( 30, 30, 30 ) ), 'quantity' => 2 ) ) );
@@ -335,7 +380,7 @@ final class ShippingAndOrderTest extends TestCase {
 		$save = function ( $number ) {
 			$item  = new WC_Order_Item_Shipping( 'cp_do_ruky', '5', array(), 12 );
 			$_POST = array(
-				Order::TRACKING_NONCE_NAME   => 'valid-nonce',
+				Order::TRACKING_NONCE_NAME   => wp_create_nonce( Order::TRACKING_NONCE_ACTION ),
 				'balikovna_tracking_numbers' => array( '12' => $number ),
 			);
 			WC_Admin_Meta_Boxes::$errors = array();
@@ -363,7 +408,7 @@ final class ShippingAndOrderTest extends TestCase {
 		$package = array( 'destination' => array( 'country' => 'CZ' ), 'contents' => array( array( 'data' => new Balikovna_Test_Product( 40, array( 100, 50, 40 ) ), 'quantity' => 1 ) ) );
 		$method->cost_for( $package, 'balikovna_plus', '', '50' );
 		$method->calculate_shipping( $package );
-		$this->assertSame( 50.0, $method->order_item_settings()[ Order::META_MAX_WEIGHT ] );
+		$this->assertSame( '50', $method->order_item_settings()[ Order::META_MAX_WEIGHT ] );
 		$this->assertArrayNotHasKey( 'meta_data', $method->rates[0], 'Contract settings stay out of the rate returned by the Store API.' );
 		$this->assertNull( $method->cost_for( $package, 'balikovna_na_adresu', '', '500' ) );
 	}
@@ -500,7 +545,7 @@ final class ShippingAndOrderTest extends TestCase {
 			Order::instance()->add_shipping_item_metadata( $item, '0', $package, new WC_Order() );
 			$this->assertSame( '7+45+S', $item->get_meta( Order::META_SERVICE_CODES ) );
 			$this->assertSame( 'DE', $item->get_meta( Order::META_PARCEL_TYPE ) );
-			$this->assertSame( 50.0, $item->get_meta( Order::META_MAX_WEIGHT ) );
+			$this->assertSame( '50', $item->get_meta( Order::META_MAX_WEIGHT ) );
 
 			$other_service = new WC_Order_Item_Shipping( 'cp_do_ruky', '4' );
 			Order::instance()->add_shipping_item_metadata( $other_service, '0', $package, new WC_Order() );
@@ -615,6 +660,68 @@ final class ShippingAndOrderTest extends TestCase {
 		$this->assertSame( 'DR', Order::get_shipments( new WC_Order( array( $item ) ) )[0]['parcelType'] );
 	}
 
+	public function test_contract_settings_of_the_previous_method_are_dropped_after_shipping_method_change(): void {
+		$item = new WC_Order_Item_Shipping(
+			'balikovna_plus',
+			'4',
+			array(
+				Order::META_RATE_ID       => 'balikovna:4',
+				Order::META_MAX_WEIGHT    => '15',
+				Order::META_SERVICE_CODES => '7+45',
+			)
+		);
+
+		Order::instance()->remove_stale_shipping_metadata( $item, null );
+
+		$this->assertSame( '', $item->get_meta( Order::META_SERVICE_CODES ), 'Service codes of Balíkovna do not apply to Balíkovna plus.' );
+		$this->assertSame( 'balikovna_plus:4', $item->get_meta( Order::META_RATE_ID ) );
+		$this->assertSame( 31.5, Order::get_shipments( new WC_Order( array( $item ) ) )[0]['maxWeightKg'], 'The limit of the new service applies.' );
+
+		$unchanged = new WC_Order_Item_Shipping(
+			'balikovna_plus',
+			'4',
+			array(
+				Order::META_RATE_ID       => 'balikovna_plus:4',
+				Order::META_MAX_WEIGHT    => '50',
+				Order::META_SERVICE_CODES => '7+45',
+			)
+		);
+		Order::instance()->remove_stale_shipping_metadata( $unchanged, null );
+		$this->assertSame( '50', $unchanged->get_meta( Order::META_MAX_WEIGHT ) );
+		$this->assertSame( '7+45', $unchanged->get_meta( Order::META_SERVICE_CODES ) );
+	}
+
+	public function test_synchronized_item_meta_is_hidden_from_the_order_item_editor(): void {
+		$hidden = Order::instance()->hide_internal_item_meta( array( '_qty', Order::META_STATUS_CODE ) );
+
+		$this->assertContains( '_qty', $hidden, 'Keys hidden by WooCommerce stay hidden.' );
+		$this->assertSame( array_values( array_unique( $hidden ) ), $hidden );
+		// Everything the synchronization writes: an order form loaded earlier would post the old values back.
+		foreach ( array( Order::META_STATUS_CODE, Order::META_STATUS_LABEL, Order::META_STATUS_EVENT_AT, Order::META_STATUS_CHECKED_AT, Order::META_STATUS_ATTEMPTED_AT, Order::META_STATUS_FAILURES, Order::META_STATUS_TRACKING_NUMBER, Order::META_STATUS_EVALUATED_CODE, Order::META_STATUS_MAPPING_REVISION, Order::META_TRACKING_NUMBER, Order::META_TRACKING_SINCE, Order::META_TRACKING_SINCE_NUMBER ) as $key ) {
+			$this->assertContains( $key, $hidden );
+		}
+		// Contract settings and the package weight remain editable.
+		foreach ( array( Order::META_MAX_WEIGHT, Order::META_SERVICE_CODES, Order::META_PARCEL_TYPE, Order::META_PACKAGE_WEIGHT, Order::META_PACKAGE_VALUE ) as $key ) {
+			$this->assertNotContains( $key, $hidden );
+		}
+		$this->assertSame( $hidden, Order::instance()->hide_internal_item_meta( $hidden ), 'Applying the filter twice adds nothing.' );
+		$this->assertNotEmpty( Order::instance()->hide_internal_item_meta( null ) );
+	}
+
+	public function test_weight_limits_are_stored_with_a_decimal_point_in_every_locale(): void {
+		$this->assertSame( '31.5', Balikovna_WC\Services::format_weight_kg( 31.5 ) );
+		$this->assertSame( '50', Balikovna_WC\Services::format_weight_kg( 50 ) );
+		$this->assertSame( '15', Balikovna_WC\Services::format_weight_kg( '15.000' ) );
+		$this->assertSame( '0', Balikovna_WC\Services::format_weight_kg( 0.0 ) );
+
+		$method = new Balikovna_Test_Shipping_Method();
+		$method->configure( 'balikovna_plus', '', 'DR', '' );
+		$method->method_title = 'Balíkovna plus';
+		$method->init_form_fields();
+		$this->assertSame( array( '31.5', '50' ), array_map( 'strval', array_keys( $method->instance_form_fields['max_weight_kg']['options'] ) ) );
+		$this->assertSame( '31.5', $method->order_item_settings()[ Order::META_MAX_WEIGHT ] );
+	}
+
 	public function test_legacy_point_is_preserved_when_summary_is_first_synchronized(): void {
 		$order = new WC_Order(
 			array( new WC_Order_Item_Shipping( 'balikovna', '4' ) ),
@@ -651,7 +758,7 @@ final class ShippingAndOrderTest extends TestCase {
 		$second = new WC_Order_Item_Shipping( 'cp_do_ruky', '5', array( Order::META_TRACKING_NUMBER => 'DR1111111111C' ), 11 );
 		$order  = new WC_Order( array( $first, $second ) );
 		$_POST  = array(
-			Order::TRACKING_NONCE_NAME => 'valid-nonce',
+			Order::TRACKING_NONCE_NAME => wp_create_nonce( Order::TRACKING_NONCE_ACTION ),
 			'balikovna_tracking_numbers' => array(
 				'10' => ' dr 1234567890 e ',
 			),
@@ -677,7 +784,7 @@ final class ShippingAndOrderTest extends TestCase {
 			10
 		);
 		$_POST = array(
-			Order::TRACKING_NONCE_NAME => 'valid-nonce',
+			Order::TRACKING_NONCE_NAME => wp_create_nonce( Order::TRACKING_NONCE_ACTION ),
 			'balikovna_tracking_numbers' => array( '10' => '' ),
 		);
 
@@ -730,7 +837,7 @@ final class ShippingAndOrderTest extends TestCase {
 		$item  = new WC_Order_Item_Shipping( 'balikovna_plus', '4', array( Order::META_TRACKING_NUMBER => 'DR1111111111C' ), 10 );
 		$order = new WC_Order( array( $item ) );
 		$_POST = array(
-			Order::TRACKING_NONCE_NAME => 'valid-nonce',
+			Order::TRACKING_NONCE_NAME => wp_create_nonce( Order::TRACKING_NONCE_ACTION ),
 			'balikovna_tracking_numbers' => array( '10' => 'https://example.test/?parcel=1' ),
 		);
 
@@ -776,6 +883,31 @@ final class ShippingAndOrderTest extends TestCase {
 		$this->assertStringContainsString( '12. 8. 2026 10:00', $output );
 		$this->assertStringContainsString( 'Naposledy zkontrolováno', $output );
 		$this->assertStringContainsString( 'Sledovat zásilku', $output );
+	}
+
+	public function test_order_admin_reads_carrier_times_as_czech_time_and_never_invents_a_time(): void {
+		$render = function ( $event_at ) {
+			$item = new WC_Order_Item_Shipping(
+				'balikovna',
+				'4',
+				array(
+					Order::META_TRACKING_NUMBER => 'BA1234567890A',
+					Order::META_STATUS_CODE     => '44/01',
+					Order::META_STATUS_EVENT_AT => $event_at,
+				),
+				10
+			);
+			ob_start();
+			Order::instance()->admin_after_shipping( new WC_Order( array( $item ) ) );
+			return ob_get_clean();
+		};
+
+		// A value without an offset is Czech local time, not UTC.
+		$this->assertStringContainsString( 'Čas poslední změny:</strong> 12. 8. 2026 10:00<', $render( '2026-08-12T10:00:00' ) );
+		$this->assertStringContainsString( 'Čas poslední změny:</strong> 12. 8. 2026 10:00<', $render( '2026-08-12T08:00:00Z' ) );
+		// A day without a time stays that day and gets no time.
+		$this->assertStringContainsString( 'Čas poslední změny:</strong> 12. 8. 2026<', $render( '2026-08-12' ) );
+		$this->assertStringNotContainsString( 'Čas poslední změny', $render( 'not a date' ) );
 	}
 
 	public function test_modern_summary_never_fills_a_second_shipping_item(): void {
