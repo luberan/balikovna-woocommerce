@@ -40,7 +40,7 @@ class Order_Status_Mapper {
 		if ( '' === $target || $target === $current || in_array( $current, array( 'wc-cancelled', 'wc-refunded', 'wc-failed' ), true ) ) {
 			return '';
 		}
-		if ( 'wc-completed' === $current && 'wc-completed' !== $target ) {
+		if ( 'wc-completed' === $current ) {
 			return '';
 		}
 
