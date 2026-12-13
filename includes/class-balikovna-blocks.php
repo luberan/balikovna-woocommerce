@@ -209,7 +209,9 @@ class Blocks {
 		}
 
 		$service_ids = array_column( $shipments, 'serviceId' );
-		Checkout::apply_session_phone_to_order( $order, $service_ids );
+		if ( ! $existing_order ) {
+			Checkout::apply_session_phone_to_order( $order, $service_ids );
+		}
 		$contact_errors = Services::recipient_contact_errors(
 			$service_ids,
 			$order->get_billing_email(),

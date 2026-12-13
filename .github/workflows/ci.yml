@@ -117,7 +117,6 @@ jobs:
           - {profile: current, php: "7.4", storage: hpos, database: mariadb}
           - {profile: current, php: "8.5", storage: cpt, database: mariadb}
           - {profile: current, php: "8.5", storage: hpos, database: mariadb}
-          # WordPress core does not yet pass its own tests on PHP 8.6, so 8.5 stays next to it.
           - {profile: current, php: "8.6", storage: cpt, database: mariadb}
           - {profile: current, php: "8.6", storage: hpos, database: mariadb}
           - {profile: minimum, php: "7.4", storage: cpt, database: mariadb}
@@ -125,6 +124,8 @@ jobs:
           # Order writes rely on InnoDB row locks, which MySQL and MariaDB implement separately.
           - {profile: current, php: "8.5", storage: cpt, database: mysql}
           - {profile: current, php: "8.5", storage: hpos, database: mysql}
+          - {profile: current, php: "8.6", storage: cpt, database: mysql}
+          - {profile: current, php: "8.6", storage: hpos, database: mysql}
     services:
       database:
         image: ${{ matrix.database == 'mysql' && 'mysql:8.4' || 'mariadb:11.4.9' }}
@@ -198,11 +199,12 @@ jobs:
         run: npm run test:e2e
       - name: Require a PHP log without plugin errors
         run: |
-          log="$BALIKOVNA_TEST_SITE/wp-content/debug.log"
-          if [ -f "$log" ] && grep -F "/plugins/balikovna-woocommerce/" "$log"; then
-            echo "::error::The plugin logged PHP errors during the integration or browser tests."
-            exit 1
-          fi
+          for log in "$BALIKOVNA_TEST_SITE/wp-content/debug.log" /tmp/balikovna-integration-upgrade/wp-content/debug.log; do
+            if [ -f "$log" ] && grep -F "/plugins/balikovna-woocommerce/" "$log"; then
+              echo "::error::The plugin logged PHP errors in $log."
+              exit 1
+            fi
+          done
       - name: Show integration failure logs
         if: failure()
         run: |

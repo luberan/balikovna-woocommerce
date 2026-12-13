@@ -432,10 +432,15 @@ abstract class Shipping_Method_Base extends \WC_Shipping_Method {
 
 			$max  = (float) str_replace( ',', '.', $parts[0] );
 			$cost = (float) str_replace( ',', '.', $parts[1] );
-			if ( $max <= 0 || isset( $rows[ (string) $max ] ) ) {
+			if ( ! is_finite( $cost ) ) {
+				return new \WP_Error( 'balikovna_invalid_weight_row', __( 'Každý řádek tabulky musí mít formát „kladná hmotnost|nezáporná cena“.', 'balikovna-wc' ) );
+			}
+			// Compare at the same precision as the saved table, including decimal commas.
+			$key = wc_format_decimal( $max, 3 );
+			if ( ! is_finite( $max ) || (float) $key <= 0 || isset( $rows[ $key ] ) ) {
 				return new \WP_Error( 'balikovna_invalid_weight_limit', __( 'Hmotnostní limity musí být kladné a nesmí se opakovat.', 'balikovna-wc' ) );
 			}
-			$rows[ (string) $max ] = array(
+			$rows[ $key ] = array(
 				'max'  => $max,
 				'cost' => $cost,
 			);

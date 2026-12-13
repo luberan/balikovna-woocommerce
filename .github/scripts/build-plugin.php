@@ -128,6 +128,13 @@ if ( 1 !== count( array_unique( array( $headerVersion, $constantVersion, $stable
 	fail( 'Plugin header, constant, and Stable tag versions do not match.' );
 }
 
+// A stale link must never redirect staging cleanup or ZIP writes outside the build tree.
+$archivePath = $buildRoot . DIRECTORY_SEPARATOR . $slug . '.zip';
+foreach ( array( $buildRoot, $target, $archivePath ) as $output ) {
+	if ( is_link( $output ) ) {
+		fail( 'Refusing a symlink in the build output: ' . $output );
+	}
+}
 removeTree( $target );
 if ( ! is_dir( $buildRoot ) && ! mkdir( $buildRoot, 0777, true ) && ! is_dir( $buildRoot ) ) {
 	fail( 'Unable to create build directory.' );
@@ -173,7 +180,6 @@ if ( is_file( $root . '/CHANGELOG.md' ) ) {
 	}
 }
 
-$archivePath = $buildRoot . DIRECTORY_SEPARATOR . $slug . '.zip';
 $archive = new ZipArchive();
 if ( true !== $archive->open( $archivePath, ZipArchive::CREATE | ZipArchive::OVERWRITE ) || ! $archive->addEmptyDir( $slug ) ) {
 	fail( 'Unable to create the plugin ZIP.' );

@@ -23,7 +23,7 @@ Po úpravě translatovatelných řetězců spusťte `composer pot`. Při aktuali
 
 Jednotkové testy selžou při každém varování a také při deprekaci, kterou vyvolá soubor tohoto repozitáře (plugin, přibalená knihovna, testy, skripty); deprekace z `vendor/` se jen vypíší, protože je používá i samotný PHPUnit. Díky tomu každá verze PHP v CI matici skutečně ověřuje, že je kód pro ni čistý. Testy build a changelog skriptů kontrolují totéž na jejich výstupu.
 
-Integrační testy selžou, když plugin během testu vyvolá varování, upozornění nebo deprekaci. Deprekace jádra PHP se přičítá pluginu jen tehdy, když je přímo v jeho souboru: WordPress ani WooCommerce nemusí být na nejnovějším PHP čisté. Po browserových testech CI navíc zkontroluje, že `wp-content/debug.log` neobsahuje chybu ze souboru pluginu.
+Integrační testy selžou, když plugin během testu vyvolá varování, upozornění nebo deprekaci. Deprekace jádra PHP se přičítá pluginu jen tehdy, když je přímo v jeho souboru: WordPress ani WooCommerce nemusí být na nejnovějším PHP čisté. Po browserových testech CI navíc zkontroluje, že `wp-content/debug.log` neobsahuje chybu ze souboru pluginu. Kontrola zahrnuje i samostatnou instalaci pro upgrade.
 
 Testovací stuby ověřují nonce proti konkrétní akci, oprávnění lze odepřít přes `$GLOBALS['balikovna_test_denied_caps']`, hooky se volají podle priority a `wc_get_weight()` / `wc_get_dimension()` převádějí z jednotek nastavených v `$GLOBALS['balikovna_test_weight_unit']` a `$GLOBALS['balikovna_test_dimension_unit']`.
 
@@ -33,7 +33,7 @@ Testovací stuby ověřují nonce proti konkrétní akci, oprávnění lze odep�
 
 ## Statická analýza
 
-`composer analyse` spouští PHPStan na úrovni 5 s cílovým PHP 7.4.33 nad vstupním souborem pluginu, odinstalací a vlastními třídami. Přibalené knihovny slouží pro objevování symbolů, ale jejich implementace se tímto nástrojem neaudituje. WordPress extension a WooCommerce stuby poskytují frameworkové typy.
+`composer analyse` spouští PHPStan na úrovni 5 pro cílové PHP 7.4.33 i [8.6.0](phpstan/php86.neon) nad vstupním souborem pluginu, odinstalací a vlastními třídami. Přibalené knihovny slouží pro objevování symbolů, ale jejich implementace se tímto nástrojem neaudituje. WordPress extension a WooCommerce stuby poskytují frameworkové typy.
 
 Obranné kontroly zůstávají platné i pro neplatné vstupy hooků a měnící se databázový stav; PHPDoc ani opakované stavové volání se nepovažují za neměnné runtime záruky. Úzké opravy skutečných WooCommerce kontraktů v [phpstan/woocommerce.stub](phpstan/woocommerce.stub) zachovávají smíšené hodnoty metadat a nullable košík. Konfigurace nepoužívá baseline ani `ignoreErrors`. Negativní regresní test ověřuje, že skutečná chyba typu argumentu analýzou neprojde.
 
@@ -43,12 +43,14 @@ Potřebujete PHP s `mysqli`, `pdo_mysql`, `curl`, `zip`, `mbstring`, `openssl` a
 
 | Profil | WordPress | WooCommerce | PHP v CI | Úložiště |
 |---|---|---|---|---|
-| `current` (výchozí) | 7.1.5 | 11.3.1 | 7.4, 8.5, 8.6 | CPT, HPOS |
+| `current` (výchozí) | 7.2 | 11.3.2 | 7.4, 8.5, 8.6 | CPT, HPOS |
 | `minimum` | 6.9 | 10.8.0 | 7.4 | CPT, HPOS |
+
+MariaDB 11.4.9 pokrývá všechny řádky tabulky. Na MySQL 8.4 se navíc spouští profil `current` s PHP 8.5 a 8.6 pro CPT i HPOS. V těchto verzích PHP se na obou databázích ověřuje také aktualizace z vydání připnutého v `upgrade`.
 
 Profil se vybírá přes `BALIKOVNA_TEST_VERSION_PROFILE`. Integrační test porovnává skutečně načtené verze a režim úložiště s vybraným profilem, nestačí tedy pouze označení jobu. Pro jiný profil nebo režim úložiště použijte nový testovací adresář a databázi.
 
-Frameworkové stuby `php-stubs/*` se neaktualizují samostatnými Dependabot PR. Při změně aktuálního WordPressu/WooCommerce aktualizujte společně Composer stuby a lock, profil v [versions.json](versions.json), SHA-256 odpovídajícího WooCommerce GitHub release ZIPu, metadata, dokumentaci a regresní testy. Minimální profil se tím nemění. Stuby WordPressu nevycházejí pro každé opravné vydání; stačí, aby patřily do stejné větve `X.Y` jako testovaný WordPress a nebyly novější.
+Frameworkové stuby `php-stubs/*` se neaktualizují samostatnými Dependabot PR. Při změně aktuálního WordPressu/WooCommerce aktualizujte společně Composer stuby a lock, profil v [versions.json](versions.json), SHA-256 odpovídajícího WooCommerce GitHub release ZIPu, metadata, dokumentaci a regresní testy. Minimální profil se tím nemění. Stuby WordPressu a WooCommerce nevycházejí pro každé opravné vydání. Stačí, aby patřily do stejné větve `X.Y` jako testovaná verze a nebyly novější.
 
 Příklad pro Bash:
 

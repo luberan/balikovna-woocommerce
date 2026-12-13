@@ -393,6 +393,10 @@ class Checkout {
 			return Services::normalize_recipient_phone( $phone );
 		}
 
+		if ( ! is_scalar( $phone ) || '' !== trim( (string) $phone ) ) {
+			return $phone;
+		}
+
 		// Only points of the currently chosen rates count. The others are skipped here instead of
 		// being pruned from the session: the picker on the page would keep showing them.
 		$phones = array();

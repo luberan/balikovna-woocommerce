@@ -116,6 +116,19 @@ final class ShippingAndOrderTest extends TestCase {
 		}
 	}
 
+	public function test_weight_table_rejects_limits_that_collapse_when_saved(): void {
+		$method = new Balikovna_Test_Shipping_Method();
+		foreach ( array( '0.0001|10', "5.0001|10\n5.0002|20", str_repeat( '9', 400 ) . '|50', '5|' . str_repeat( '9', 400 ) ) as $table ) {
+			try {
+				$method->validate_textarea_field( 'weight_table', $table );
+			} catch ( Exception $error ) {
+				$this->assertNotSame( '', $error->getMessage() );
+				continue;
+			}
+			$this->fail( 'A saved weight table must remain valid.' );
+		}
+	}
+
 	public function test_invalid_weight_table_is_reported_to_the_zone_modal(): void {
 		$method = new Balikovna_Test_Shipping_Method();
 		$this->assertSame( "5.000|79.00\n10.000|119.00", $method->validate_textarea_field( 'weight_table', "10|119\n5,0|79" ) );
@@ -658,6 +671,24 @@ final class ShippingAndOrderTest extends TestCase {
 		$this->assertSame( '', $item->get_meta( Order::META_PARCEL_TYPE ) );
 		$this->assertSame( 'DR1234567890E', $item->get_meta( Order::META_TRACKING_NUMBER ) );
 		$this->assertSame( 'DR', Order::get_shipments( new WC_Order( array( $item ) ) )[0]['parcelType'] );
+	}
+
+	public function test_contract_settings_follow_the_shipping_instance_even_within_one_service(): void {
+		$item = new WC_Order_Item_Shipping(
+			'balikovna_plus',
+			'9',
+			array(
+				Order::META_RATE_ID       => 'balikovna_plus:4',
+				Order::META_MAX_WEIGHT    => '50',
+				Order::META_SERVICE_CODES => '7+45',
+				Order::META_PARCEL_TYPE   => 'DV',
+			)
+		);
+		Order::instance()->remove_stale_shipping_metadata( $item, null );
+		$this->assertSame( 'balikovna_plus:9', $item->get_meta( Order::META_RATE_ID ) );
+		$this->assertSame( '', $item->get_meta( Order::META_SERVICE_CODES ) );
+		$this->assertSame( '', $item->get_meta( Order::META_PARCEL_TYPE ) );
+		$this->assertSame( 31.5, Order::get_shipments( new WC_Order( array( $item ) ) )[0]['maxWeightKg'] );
 	}
 
 	public function test_contract_settings_of_the_previous_method_are_dropped_after_shipping_method_change(): void {

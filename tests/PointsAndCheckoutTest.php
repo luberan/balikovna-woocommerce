@@ -137,6 +137,7 @@ final class PointsAndCheckoutTest extends TestCase {
 			'+420777123456',
 			Checkout::recipient_phone_with_session_fallback( '', array( 'balikovna' ) )
 		);
+		$this->assertSame( '+420222123456', Checkout::recipient_phone_with_session_fallback( '+420222123456', array( 'balikovna' ) ), 'Do not silently replace an invalid number entered at checkout.' );
 		$this->assertCount( 2, WC()->session->get( Checkout::SESSION_KEY ), 'Reading the phone keeps the stored points for the picker on the page.' );
 	}
 

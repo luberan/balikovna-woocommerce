@@ -20,25 +20,24 @@ final class MetadataTest extends TestCase {
 		$this->assertStringContainsString( 'Requires at least: 6.9', $plugin );
 		$this->assertStringContainsString( 'Requires at least: 6.9', $readme );
 		$this->assertMatchesRegularExpression( '/^ \* Requires Plugins: woocommerce\r?$/m', $plugin );
-		$this->assertMatchesRegularExpression( '/^Tested up to: 7\.1\.5\r?$/m', $readme );
-		$this->assertStringContainsString( '| WordPress | 6.9 | 7.1.5 |', file_get_contents( $this->rootPath( 'README.md' ) ) );
+		$this->assertMatchesRegularExpression( '/^Tested up to: 7\.2\r?$/m', $readme );
+		$this->assertStringContainsString( '| WordPress | 6.9 | 7.2 |', file_get_contents( $this->rootPath( 'README.md' ) ) );
 		$this->assertStringContainsString( 'WC requires at least: 10.8', $plugin );
 		$this->assertStringContainsString( 'WC tested up to: 11.3', $plugin );
 		$this->assertStringContainsString( 'WC requires at least: 10.8', $readme );
 		$this->assertStringContainsString( 'WC tested up to: 11.3', $readme );
-		$this->assertStringContainsString( '| WooCommerce | 10.8 | 11.3.1 |', file_get_contents( $this->rootPath( 'README.md' ) ) );
+		$this->assertStringContainsString( '| WooCommerce | 10.8 | 11.3.2 |', file_get_contents( $this->rootPath( 'README.md' ) ) );
 		$profiles = json_decode( file_get_contents( $this->rootPath( 'tests/versions.json' ) ), true );
 		$versions = $profiles['current'];
 		$composer = json_decode( file_get_contents( $this->rootPath( 'composer.json' ) ), true );
-		$this->assertSame( '7.1.5', $versions['wordpress'] );
-		$this->assertSame( $versions['woocommerce'], $composer['require-dev']['php-stubs/woocommerce-stubs'] );
-		// WordPress stubs are not published for every patch release: they follow the tested minor branch.
-		$wordpress_stubs = $composer['require-dev']['php-stubs/wordpress-stubs'];
-		$minor_branch    = function ( $version ) {
-			return implode( '.', array_slice( array_pad( explode( '.', $version ), 2, '0' ), 0, 2 ) );
-		};
-		$this->assertSame( $minor_branch( $versions['wordpress'] ), $minor_branch( $wordpress_stubs ) );
-		$this->assertTrue( version_compare( $wordpress_stubs, $versions['wordpress'], '<=' ), 'Stubs never describe a newer WordPress than the tested one.' );
+		$this->assertSame( '7.2', $versions['wordpress'] );
+		// Framework stubs can lag a patch release. WordPress spells X.Y.0 as X.Y.
+		foreach ( array( 'wordpress', 'woocommerce' ) as $framework ) {
+			$stub   = $composer['require-dev'][ "php-stubs/{$framework}-stubs" ];
+			$tested = array_pad( explode( '.', $versions[ $framework ] ), 3, '0' );
+			$this->assertSame( array_slice( $tested, 0, 2 ), array_slice( explode( '.', $stub ), 0, 2 ) );
+			$this->assertTrue( version_compare( $stub, implode( '.', $tested ), '<=' ) );
+		}
 		$this->assertSame( '6.9', $profiles['minimum']['wordpress'] );
 		$this->assertSame( '10.8.0', $profiles['minimum']['woocommerce'] );
 	}
@@ -217,6 +216,7 @@ final class MetadataTest extends TestCase {
 				'current/7.4/cpt/mariadb', 'current/7.4/hpos/mariadb', 'current/8.5/cpt/mariadb', 'current/8.5/hpos/mariadb',
 				'current/8.6/cpt/mariadb', 'current/8.6/hpos/mariadb',
 				'minimum/7.4/cpt/mariadb', 'minimum/7.4/hpos/mariadb', 'current/8.5/cpt/mysql', 'current/8.5/hpos/mysql',
+				'current/8.6/cpt/mysql', 'current/8.6/hpos/mysql',
 			),
 			array_map( function ( $case ) { return $case['profile'] . '/' . $case['php'] . '/' . $case['storage'] . '/' . $case['database']; }, $matrix )
 		);
@@ -277,12 +277,17 @@ final class MetadataTest extends TestCase {
 		$this->assertTrue( $config['force-tag-creation'], 'release-please finds the previous release by its tag, which a draft does not create.' );
 
 		$this->assertSame( array( 'contents' => 'read' ), $build['permissions'] );
+		$refs = array();
 		foreach ( $build['steps'] as $step ) {
 			if ( isset( $step['uses'] ) && 0 === strpos( $step['uses'], 'actions/checkout@' ) ) {
+				$refs[ $step['with']['path'] ] = $step['with']['ref'];
 				$this->assertFalse( $step['with']['persist-credentials'] );
 			}
 			$this->assertArrayNotHasKey( 'env', $step, 'The build job receives no token.' );
 		}
+
+		$this->assertStringStartsWith( 'refs/tags/', $refs['source'] );
+		$this->assertSame( 'main', $refs['tooling'] );
 
 		$this->assertSame( array( 'release-please', 'build-zip' ), $publish['needs'] );
 		$this->assertStringContainsString( "needs.build-zip.result == 'success'", $publish['if'] );

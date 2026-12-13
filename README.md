@@ -65,8 +65,8 @@ Komunikace s výdejními místy probíhá přes oficiální widget České pošt
 
 | | Minimum | Testováno |
 |---|---|---|
-| WordPress | 6.9 | 7.1.5 |
-| WooCommerce | 10.8 | 11.3.1 |
+| WordPress | 6.9 | 7.2 |
+| WooCommerce | 10.8 | 11.3.2 |
 | PHP | 7.4 | 8.6 |
 
 CI ověřuje minimální i aktuální kombinaci WordPressu/WooCommerce pro CPT i HPOS. Instalace používá skutečný distribuční ZIP; na PHP 8.5 a 8.6 se ověřuje také upgrade z připnutého vydání se zachováním nastavení a dat objednávek. Podrobnosti a lokální příkazy jsou v [testovací dokumentaci](tests/README.md).

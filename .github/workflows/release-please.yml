@@ -127,7 +127,7 @@ jobs:
           # The release-please job has already pushed a tag and updated the
           # working files. Check out that tag explicitly so the ZIP contains
           # the bumped version, not the pre-bump main.
-          ref: ${{ inputs.release_tag || needs.release-please.outputs.tag_name }}
+          ref: refs/tags/${{ inputs.release_tag || needs.release-please.outputs.tag_name }}
           path: source
           persist-credentials: false
 

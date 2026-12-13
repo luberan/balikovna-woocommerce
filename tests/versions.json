@@ -1,9 +1,9 @@
 {
   "current": {
-    "wordpress": "7.1.5",
-    "wordpress_sha1": "d7d004a092a4e8f2b28dc8f4089a11fea9a38807",
-    "woocommerce": "11.3.1",
-    "woocommerce_sha256": "8fe15ed36796eefd8aebc84363520ea10b95e034071353ba3e4773333f09f278"
+    "wordpress": "7.2",
+    "wordpress_sha1": "9f3496c6e1d8f6a7d7fe14fffaf9d67af2cb8e17",
+    "woocommerce": "11.3.2",
+    "woocommerce_sha256": "c319efa148eebc2967dd9d478dc08c8a38cee97dc19baa43b522a8bcb9c0f0f6"
   },
   "minimum": {
     "wordpress": "6.9",

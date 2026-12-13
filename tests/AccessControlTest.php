@@ -183,6 +183,22 @@ final class AccessControlTest extends TestCase {
 		$this->addToAssertionCount( 1 );
 	}
 
+	public function test_paying_an_existing_order_does_not_copy_another_carts_phone(): void {
+		$point = Points::validate( array( 'id' => 'B10000' ), 'balikovna' );
+		Checkout::set_session_selections(
+			array( Checkout::with_recipient_phone( array( 'rateId' => 'balikovna:4', 'serviceId' => 'balikovna', 'point' => $point ), '+420777123456' ) )
+		);
+		$item  = new WC_Order_Item_Shipping( 'balikovna', '4', array( Order::META_KEY => $point ) );
+		$order = new WC_Order( array( $item ), array(), array( 'billing_email' => 'customer@example.test' ) );
+		try {
+			( new Blocks() )->update_order_from_request( $order, $this->store_api_request() );
+			$this->fail( 'The existing order needs its own phone number.' );
+		} catch ( \Automattic\WooCommerce\StoreApi\Exceptions\RouteException $error ) {
+			$this->assertSame( 'balikovna_phone_required', $error->getErrorCode() );
+		}
+		$this->assertSame( '', $order->get_billing_phone() );
+	}
+
 	public function test_recipient_phone_must_be_a_czech_mobile_number(): void {
 		foreach ( array( '+420777123456', '00420 606 123 456', '+420 (777) 123-456' ) as $mobile ) {
 			$this->assertTrue( Services::is_valid_recipient_phone( $mobile ), $mobile );

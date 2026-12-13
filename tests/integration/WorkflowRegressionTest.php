@@ -38,6 +38,28 @@ final class WorkflowRegressionTest extends Balikovna_Integration_Test_Case {
 		$this->assertSame( 'B10000', Order::get_point( $order )['id'] );
 	}
 
+	public function test_privacy_export_and_erasure_cover_shipping_methods_no_longer_registered(): void {
+		$order = $this->order( 'balikovna', 'BA1234567890A' );
+		$item  = array_values( $order->get_shipping_methods() )[0];
+		$item->update_meta_data( Order::META_PACKAGE_WEIGHT, '2.5' );
+		$item->update_meta_data( Order::META_KEY, array( 'id' => 'B10000', 'type' => 'BALIKOVNY' ) );
+		$item->save();
+		$this->assertSame( 'BA1234567890A', $item->get_meta( Order::META_TRACKING_SINCE_NUMBER ) );
+		add_filter( 'balikovna_wc_services', '__return_empty_array' );
+		try {
+			$export = apply_filters( 'woocommerce_privacy_export_order_personal_data', array(), new WC_Order( $order->get_id() ) );
+			$this->assertSame( array( 'B10000', 'BA1234567890A' ), array_column( $export, 'value' ) );
+			do_action( 'woocommerce_privacy_remove_order_personal_data', new WC_Order( $order->get_id() ) );
+		} finally {
+			remove_filter( 'balikovna_wc_services', '__return_empty_array' );
+		}
+		$stored = new WC_Order_Item_Shipping( $item->get_id() );
+		foreach ( array( Order::META_KEY, Order::META_TRACKING_NUMBER, Order::META_TRACKING_SINCE_NUMBER, Order::META_TRACKING_SINCE ) as $key ) {
+			$this->assertFalse( $stored->meta_exists( $key ), $key );
+		}
+		$this->assertSame( '2.5', $stored->get_meta( Order::META_PACKAGE_WEIGHT ) );
+	}
+
 	public function test_selector_keeps_the_remainder_of_a_partially_consumed_page(): void {
 		register_post_status( 'wc-bwc-test', array( 'label' => 'Integration', 'public' => false, 'exclude_from_search' => false, 'internal' => false ) );
 		$status_filter = function ( $statuses ) { $statuses['wc-bwc-test'] = 'Integration'; return $statuses; };

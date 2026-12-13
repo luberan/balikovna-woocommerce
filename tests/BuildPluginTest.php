@@ -30,7 +30,7 @@ final class BuildPluginTest extends TestCase {
 			RecursiveIteratorIterator::CHILD_FIRST
 		);
 		foreach ( $iterator as $entry ) {
-			if ( $entry->isDir() ) {
+			if ( ! $entry->isLink() && $entry->isDir() ) {
 				rmdir( $entry->getPathname() );
 			} else {
 				unlink( $entry->getPathname() );
@@ -101,6 +101,18 @@ final class BuildPluginTest extends TestCase {
 		$this->assertTrue( $archive->open( $this->root . '/build/balikovna-woocommerce.zip' ) );
 		$this->assertFalse( $archive->getFromName( 'balikovna-woocommerce/obsolete.php' ) );
 		$archive->close();
+	}
+
+	public function test_staging_cleanup_refuses_a_link_to_another_directory(): void {
+		if ( ! function_exists( 'symlink' ) || 'Windows' === PHP_OS_FAMILY ) {
+			$this->markTestSkipped( 'Needs permission to create directory symlinks.' );
+		}
+		$this->write( 'unrelated/keep.txt', 'untouched' );
+		$this->assertTrue( symlink( $this->root . '/unrelated', $this->root . '/build/balikovna-woocommerce' ) );
+		list( $status, $output ) = $this->build();
+		$this->assertSame( 1, $status );
+		$this->assertStringContainsString( 'Refusing a symlink', $output );
+		$this->assertSame( 'untouched', file_get_contents( $this->root . '/unrelated/keep.txt' ) );
 	}
 
 	public function test_inconsistent_versions_do_not_produce_a_distribution_zip(): void {
