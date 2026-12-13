@@ -134,7 +134,7 @@ class Export {
 		$errors = array();
 		foreach ( $order_ids as $id ) {
 			$order = wc_get_order( $id );
-			if ( ! $order ) {
+			if ( ! $order instanceof \WC_Order ) {
 				// translators: %d: WooCommerce order ID.
 				$errors[] = sprintf( __( 'Objednávka #%d neexistuje.', 'balikovna-wc' ), $id );
 				continue;
@@ -144,7 +144,7 @@ class Export {
 				$errors[] = $order_rows->get_error_message();
 				continue;
 			}
-			$rows = array_merge( $rows, $order_rows );
+			array_push( $rows, ...$order_rows );
 		}
 
 		if ( $errors ) {
@@ -475,19 +475,21 @@ class Export {
 			if ( ! $item instanceof \WC_Order_Item_Product ) {
 				continue;
 			}
-			$product = $item->get_product();
-			if ( 'no' === $item->get_meta( Order::META_REQUIRES_SHIPPING, true )
-				|| ( $product && is_callable( array( $product, 'needs_shipping' ) ) && ! $product->needs_shipping() ) ) {
+			$product  = $item->get_product();
+			$physical = $item->get_meta( Order::META_REQUIRES_SHIPPING, true );
+			if ( 'no' === $physical
+				|| ( 'yes' !== $physical && $product && is_callable( array( $product, 'needs_shipping' ) ) && ! $product->needs_shipping() ) ) {
 				continue;
 			}
 			$snapshot    = $item->get_meta( Order::META_UNIT_WEIGHT, true );
 			$unit_weight = '' !== (string) $snapshot
 				? (float) $snapshot
 				: ( $product && is_callable( array( $product, 'get_weight' ) ) ? wc_get_weight( (float) $product->get_weight(), 'kg' ) : 0.0 );
-			if ( $unit_weight <= 0 || ! is_finite( $unit_weight ) ) {
+			$quantity    = (float) $item->get_quantity();
+			if ( $unit_weight <= 0 || ! is_finite( $unit_weight ) || $quantity <= 0 || ! is_finite( $quantity ) ) {
 				return '';
 			}
-			$weight += $unit_weight * (float) $item->get_quantity();
+			$weight += $unit_weight * $quantity;
 		}
 		return $weight > 0 && is_finite( $weight ) ? wc_format_decimal( $weight, $decimals ) : '';
 	}

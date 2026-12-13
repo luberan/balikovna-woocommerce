@@ -27,14 +27,14 @@ body:
     id: wp-version
     attributes:
       label: Verze WordPress
-      placeholder: "7.1.5"
+      placeholder: "7.2"
     validations:
       required: true
   - type: input
     id: wc-version
     attributes:
       label: Verze WooCommerce
-      placeholder: "11.3.1"
+      placeholder: "11.3.2"
     validations:
       required: true
   - type: input

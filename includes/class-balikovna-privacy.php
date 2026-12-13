@@ -45,21 +45,40 @@ class Privacy {
 		if ( ! is_array( $personal_data ) || ! $order instanceof \WC_Order ) {
 			return $personal_data;
 		}
-		foreach ( Order::get_shipments( $order ) as $shipment ) {
-			if ( ! empty( $shipment['point']['id'] ) ) {
-				$personal_data[] = array(
-					'name'  => __( 'Výdejní místo', 'balikovna-wc' ),
-					'value' => str_replace( "\n", ', ', Order::format_point( $shipment['point'] ) ),
-				);
+		// Export stored personal data even when the shipping method no longer exists.
+		$has_point = false;
+		foreach ( $order->get_shipping_methods() as $item ) {
+			$point = $item->get_meta( Order::META_KEY, true );
+			$point = is_array( $point ) ? Points::sanitize( $point ) : array();
+			if ( ! empty( $point['id'] ) ) {
+				$personal_data[] = self::export_point( $point );
+				$has_point       = true;
 			}
-			if ( '' !== $shipment['trackingNumber'] ) {
+			$tracking = Order::sanitize_tracking_number( $item->get_meta( Order::META_TRACKING_NUMBER, true ) );
+			if ( '' !== $tracking ) {
 				$personal_data[] = array(
 					'name'  => __( 'Podací číslo', 'balikovna-wc' ),
-					'value' => $shipment['trackingNumber'],
+					'value' => $tracking,
 				);
 			}
 		}
+		if ( ! $has_point ) {
+			// Old orders can have a single pickup point stored only on the order.
+			$legacy = $order->get_meta( Order::META_KEY, true );
+			$legacy = is_array( $legacy ) ? Points::sanitize( $legacy ) : array();
+			if ( ! empty( $legacy['id'] ) ) {
+				$personal_data[] = self::export_point( $legacy );
+			}
+		}
 		return $personal_data;
+	}
+
+	private static function export_point( array $point ) {
+		$label = str_replace( "\n", ', ', Order::format_point( $point ) );
+		return array(
+			'name'  => __( 'Výdejní místo', 'balikovna-wc' ),
+			'value' => '' !== $label ? $label : $point['id'],
+		);
 	}
 
 	/**
@@ -73,16 +92,27 @@ class Privacy {
 		if ( ! $order instanceof \WC_Order ) {
 			return;
 		}
-		foreach ( Order::get_shipments( $order ) as $shipment ) {
-			$item = $shipment['item'];
-			$item->delete_meta_data( Order::META_KEY );
-			$item->delete_meta_data( Order::META_TRACKING_NUMBER );
-			Order::clear_tracking_status( $item );
-			$item->save();
+		// Historical methods can be disabled or removed from the current service registry.
+		$keys = array_merge(
+			array( Order::META_KEY, Order::META_TRACKING_NUMBER, Order::META_TRACKING_SINCE, Order::META_TRACKING_SINCE_NUMBER ),
+			Order::TRACKING_STATUS_KEYS
+		);
+		foreach ( $order->get_shipping_methods() as $item ) {
+			$changed = false;
+			foreach ( $keys as $key ) {
+				if ( $item->meta_exists( $key ) ) {
+					$item->delete_meta_data( $key );
+					$changed = true;
+				}
+			}
+			if ( $changed ) {
+				$item->save_meta_data();
+			}
 		}
 		foreach ( array( Order::META_KEY, '_balikovna_point_id', '_balikovna_point_name', '_balikovna_points' ) as $meta_key ) {
 			$order->delete_meta_data( $meta_key );
 		}
-		$order->save();
+		// A full order save would also rewrite shipping items under today's service definitions.
+		$order->save_meta_data();
 	}
 }

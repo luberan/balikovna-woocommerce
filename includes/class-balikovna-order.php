@@ -39,6 +39,18 @@ class Order {
 	const TRACKING_NONCE_NAME          = '_balikovna_tracking_nonce';
 	const DATA_VERSION                 = 3;
 
+	const TRACKING_STATUS_KEYS = array(
+		self::META_STATUS_CODE,
+		self::META_STATUS_LABEL,
+		self::META_STATUS_EVENT_AT,
+		self::META_STATUS_CHECKED_AT,
+		self::META_STATUS_ATTEMPTED_AT,
+		self::META_STATUS_FAILURES,
+		self::META_STATUS_TRACKING_NUMBER,
+		self::META_STATUS_EVALUATED_CODE,
+		self::META_STATUS_MAPPING_REVISION,
+	);
+
 	private static $instance = null;
 
 	/**
@@ -189,6 +201,24 @@ class Order {
 	}
 
 	/**
+	 * Keep historical contract settings until the shipping method or its instance changes.
+	 */
+	private static function refresh_instance_settings( \WC_Order_Item_Shipping $item ) {
+		$stored_rate = (string) $item->get_meta( self::META_RATE_ID, true );
+		$rate_id     = self::shipping_item_rate_id( $item );
+		if ( '' === $stored_rate || $stored_rate === $rate_id ) {
+			return;
+		}
+		foreach ( array( self::META_MAX_WEIGHT, self::META_SERVICE_CODES, self::META_PARCEL_TYPE ) as $key ) {
+			$item->delete_meta_data( $key );
+		}
+		foreach ( self::method_settings( $item ) as $key => $value ) {
+			$item->update_meta_data( $key, $value );
+		}
+		$item->update_meta_data( self::META_RATE_ID, $rate_id );
+	}
+
+	/**
 	 * Remember when the current tracking number was first saved.
 	 *
 	 * The tracking window is counted from this moment, so a parcel handed over
@@ -272,7 +302,6 @@ class Order {
 		$service_id      = (string) $item->get_method_id();
 		$service         = Services::get( $service_id );
 		$point           = $item->get_meta( self::META_KEY, true );
-		$parcel_type     = strtoupper( preg_replace( '/[^A-Z0-9]/i', '', (string) $item->get_meta( self::META_PARCEL_TYPE, true ) ) );
 		$tracking_number = self::sanitize_tracking_number( $item->get_meta( self::META_TRACKING_NUMBER, true ) );
 		$status_tracking = (string) $item->get_meta( self::META_STATUS_TRACKING_NUMBER, true );
 		$status_code     = (string) $item->get_meta( self::META_STATUS_CODE, true );
@@ -281,17 +310,12 @@ class Order {
 		}
 		if ( $service ) {
 			self::stamp_tracking_since( $item, $tracking_number );
-		}
-		// The contract limit and service codes were copied from the instance of the method the line was created with.
-		$stored_rate = (string) $item->get_meta( self::META_RATE_ID, true );
-		if ( $service && '' !== $stored_rate && Checkout::service_id_from_rate( $stored_rate ) !== $service_id ) {
-			$item->delete_meta_data( self::META_MAX_WEIGHT );
-			$item->delete_meta_data( self::META_SERVICE_CODES );
-			$item->update_meta_data( self::META_RATE_ID, self::shipping_item_rate_id( $item ) );
+			self::refresh_instance_settings( $item );
 		}
 		if ( ! $service || empty( $service['pickup'] ) || ! is_array( $point ) || ! Points::matches_service( $point, $service_id ) ) {
 			$item->delete_meta_data( self::META_KEY );
 		}
+		$parcel_type = strtoupper( preg_replace( '/[^A-Z0-9]/i', '', (string) $item->get_meta( self::META_PARCEL_TYPE, true ) ) );
 		if ( $service && $parcel_type ) {
 			$allowed_types = ! empty( $service['service_code_options'] )
 				? (array) $service['service_code_options']
@@ -354,6 +378,7 @@ class Order {
 				$item->delete_meta_data( self::META_RATE_ID );
 				$item->delete_meta_data( self::META_PACKAGE_WEIGHT );
 				$item->delete_meta_data( self::META_MAX_WEIGHT );
+				$item->delete_meta_data( self::META_SERVICE_CODES );
 				$item->delete_meta_data( self::META_PACKAGE_VALUE );
 				$item->delete_meta_data( self::META_CONTENTS_SIGNATURE );
 				$item->delete_meta_data( self::META_PARCEL_TYPE );
@@ -377,6 +402,7 @@ class Order {
 				}
 			}
 
+			self::refresh_instance_settings( $item );
 			$item->update_meta_data( self::META_RATE_ID, $rate_id );
 			$item->update_meta_data( self::META_DATA_VERSION, self::DATA_VERSION );
 			if ( null !== $package_key ) {
@@ -641,19 +667,7 @@ class Order {
 	}
 
 	public static function clear_tracking_status( \WC_Order_Item_Shipping $item ) {
-		foreach (
-			array(
-				self::META_STATUS_CODE,
-				self::META_STATUS_LABEL,
-				self::META_STATUS_EVENT_AT,
-				self::META_STATUS_CHECKED_AT,
-				self::META_STATUS_ATTEMPTED_AT,
-				self::META_STATUS_FAILURES,
-				self::META_STATUS_TRACKING_NUMBER,
-				self::META_STATUS_EVALUATED_CODE,
-				self::META_STATUS_MAPPING_REVISION,
-			) as $meta_key
-		) {
+		foreach ( self::TRACKING_STATUS_KEYS as $meta_key ) {
 			$item->delete_meta_data( $meta_key );
 		}
 	}

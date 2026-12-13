@@ -29,6 +29,10 @@ final class Balikovna_Test_Export extends Export {
 		return $this->calc_weight( $order );
 	}
 
+	public function batch( array $ids ) {
+		return $this->prepare_rows( $ids );
+	}
+
 	public function rows( WC_Order $order ) {
 		return $this->prepare_order_rows( $order );
 	}
@@ -37,6 +41,17 @@ final class Balikovna_Test_Export extends Export {
 final class ExportTest extends TestCase {
 	protected function setUp(): void {
 		remove_all_filters();
+	}
+
+	public function test_batch_rejects_non_order_objects_before_generating_csv(): void {
+		$GLOBALS['balikovna_test_orders'][81264] = new stdClass();
+		try {
+			$result = ( new Balikovna_Test_Export() )->batch( array( 81264 ) );
+			$this->assertInstanceOf( WP_Error::class, $result );
+			$this->assertSame( 'balikovna_export_invalid_orders', $result->get_error_code() );
+		} finally {
+			unset( $GLOBALS['balikovna_test_orders'][81264] );
+		}
 	}
 
 	public function test_csv_stays_windows_1250_when_iconv_cannot_convert(): void {
@@ -111,6 +126,23 @@ final class ExportTest extends TestCase {
 		$without_address = Balikovna_WC\Points::sanitize( array( 'id' => 'P10003', 'name' => 'Praha 103', 'type' => 'POST_OFFICE' ) );
 		$this->assertSame( array( 'Praha 103', '10003', 'Praha 103' ), $export->destination( $order, $without_address, 'NP' ) );
 		$this->assertSame( array( 'Customer street', '60200', 'Brno' ), $export->destination( $order, array(), 'DR' ) );
+	}
+
+	public function test_physical_line_stays_in_the_weight_after_catalog_changes(): void {
+		$product = new class { public function needs_shipping() { return false; } };
+		$line = new WC_Order_Item_Product(
+			array( Balikovna_WC\Order::META_REQUIRES_SHIPPING => 'yes', Balikovna_WC\Order::META_UNIT_WEIGHT => '2' ),
+			2,
+			$product
+		);
+		$order = new WC_Order( array(), array(), array(), array( $line ) );
+		$this->assertSame( '4.00', ( new Balikovna_Test_Export() )->weight( $order ) );
+	}
+
+	public function test_invalid_quantity_cannot_reduce_the_exported_weight(): void {
+		$meta  = array( Balikovna_WC\Order::META_UNIT_WEIGHT => '2' );
+		$lines = array( new WC_Order_Item_Product( $meta, 4 ), new WC_Order_Item_Product( $meta, -1 ) );
+		$this->assertSame( '', ( new Balikovna_Test_Export() )->weight( new WC_Order( array(), array(), array(), $lines ) ) );
 	}
 
 	public function test_weight_uses_order_snapshot_when_product_no_longer_exists(): void {

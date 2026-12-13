@@ -79,6 +79,14 @@ final class PrivacyTest extends TestCase {
 		$this->assertSame( 'unexpected', Privacy::export_order_data( 'unexpected', $order ) );
 	}
 
+	public function test_legacy_point_is_exported_once_and_removed_even_without_shipping_items(): void {
+		$order = new WC_Order( array() );
+		$order->update_meta_data( Order::META_KEY, array( 'id' => 'B10000' ) );
+		$this->assertSame( array( 'B10000' ), array_column( Privacy::export_order_data( array(), $order ), 'value' ) );
+		Privacy::remove_order_data( $order );
+		$this->assertSame( array(), Privacy::export_order_data( array(), $order ) );
+	}
+
 	public function test_erasure_removes_the_point_and_tracking_but_keeps_other_shipment_data(): void {
 		list( $order, $pickup, $other ) = $this->order();
 		$this->assertSame( 'B10000', $order->get_meta( '_balikovna_point_id' ) );
