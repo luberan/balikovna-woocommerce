@@ -123,6 +123,9 @@ Plugin nabízí odstavec do zásad ochrany soukromí (Nastavení → Soukromí).
 
 == Changelog ==
 
+= 1.30.2 =
+* 🐛 Opravy chyb: preserve order privacy and shipping data across checkout and export ([#88](https://github.com/luberan/balikovna-woocommerce/issues/88))
+
 = 1.30.1 =
 * 🐛 Opravy chyb: accept API credentials pasted with spaces or line breaks
 * 🐛 Opravy chyb: count fractional quantities in full toward the weight limit
