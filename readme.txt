@@ -7,7 +7,7 @@ Requires PHP: 7.4
 WC requires at least: 10.8
 WC tested up to: 11.3
 <!-- x-release-please-start-version -->
-Stable tag: 1.30.1
+Stable tag: 1.30.2
 <!-- x-release-please-end -->
 License: GPLv3 or later
 
@@ -122,6 +122,9 @@ Plugin nabízí odstavec do zásad ochrany soukromí (Nastavení → Soukromí).
 * Akceptační testy skutečných platebních bran, nAPI a importu Podání Online.
 
 == Changelog ==
+
+= 1.30.2 =
+* 🐛 Opravy chyb: preserve order privacy and shipping data across checkout and export ([#88](https://github.com/luberan/balikovna-woocommerce/issues/88))
 
 = 1.30.1 =
 * 🐛 Opravy chyb: accept API credentials pasted with spaces or line breaks

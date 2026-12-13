@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.30.2](https://github.com/luberan/balikovna-woocommerce/compare/v1.30.1...v1.30.2) (2026-12-13)
+
+### 🐛 Opravy chyb
+
+* preserve order privacy and shipping data across checkout and export ([#88](https://github.com/luberan/balikovna-woocommerce/issues/88)) ([98b1934](https://github.com/luberan/balikovna-woocommerce/commit/98b19347be0ba81ac3955edb4415d7ffb5a07583))
+
 ## [1.30.1](https://github.com/luberan/balikovna-woocommerce/compare/v1.30.0...v1.30.1) (2026-12-01)
 
 ### 🐛 Opravy chyb
