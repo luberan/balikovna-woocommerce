@@ -7,7 +7,7 @@ Requires PHP: 7.4
 WC requires at least: 10.8
 WC tested up to: 11.3
 <!-- x-release-please-start-version -->
-Stable tag: 1.30.1
+Stable tag: 1.30.2
 <!-- x-release-please-end -->
 License: GPLv3 or later
 
