@@ -2,7 +2,7 @@ const { execFileSync } = require('node:child_process');
 
 const marker = '<!-- balikovna:pickup-directory-contract -->';
 
-function reportContract(api, { repository, result, runUrl }) {
+function reportContract(api, { repository, result, runUrl, reason = '' }) {
   if (!['success', 'failure'].includes(result) || !repository || !runUrl) {
     throw new Error('A repository, run URL and successful or failed directory result are required.');
   }
@@ -12,13 +12,17 @@ function reportContract(api, { repository, result, runUrl }) {
   const issue = issues.find(candidate => candidate.state === 'open') || issues[0];
 
   if (result === 'failure') {
+    // The reason is one line written by check-points-api.php; it must not break out of the code span.
+    const cause = String(reason || '').replace(/[\s`]+/g, ' ').trim().slice(0, 500);
     const body = [
       marker,
       'The scheduled pickup directory contract check failed.',
       '',
+      ...(cause ? [`Reason: \`${cause}\``, ''] : []),
       `[Latest failed run](${runUrl})`,
       '',
       'Check the workflow logs for API, format, size, parser or runner/setup failures.',
+      'Transient API failures are retried before the check fails. A directory that reaches 75 % of the plugin size limit fails the check while stores still accept it.',
       'This issue is updated instead of creating duplicates, reopened on recurrence, and closed after a successful check.',
     ].join('\n');
     if (issue) {
@@ -53,6 +57,7 @@ if (require.main === module) {
     repository: process.env.GITHUB_REPOSITORY,
     result: process.env.DIRECTORY_RESULT,
     runUrl: process.env.RUN_URL,
+    reason: process.env.DIRECTORY_REASON,
   });
 }
 

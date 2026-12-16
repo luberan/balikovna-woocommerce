@@ -17,6 +17,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      reason: ${{ steps.check.outputs.reason }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
@@ -25,6 +27,7 @@ jobs:
           extensions: curl, mbstring
           coverage: none
       - name: Verify current directory format and response size
+        id: check
         run: php .github/scripts/check-points-api.php
 
   report:
@@ -44,5 +47,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DIRECTORY_RESULT: ${{ needs.directory.result }}
+          DIRECTORY_REASON: ${{ needs.directory.outputs.reason }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
         run: node .github/scripts/report-points-contract.cjs

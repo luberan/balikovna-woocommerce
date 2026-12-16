@@ -248,7 +248,8 @@ final class PointsAndCheckoutTest extends TestCase {
 		$this->assertSame( 'Fresh point', $point['name'] );
 		$this->assertSame( array( Points::API_URL . '?type%5B%5D=BALIKOVNY' ), $calls, 'Only the needed point type is downloaded.' );
 		$this->assertSame( 0, $GLOBALS['balikovna_test_points_http_args']['redirection'] );
-		$this->assertSame( 8 * MB_IN_BYTES, $GLOBALS['balikovna_test_points_http_args']['limit_response_size'] );
+		$this->assertSame( 16 * MB_IN_BYTES, $GLOBALS['balikovna_test_points_http_args']['limit_response_size'] );
+		$this->assertSame( 16 * MB_IN_BYTES, Points::MAX_RESPONSE_BYTES );
 		$this->assertLessThanOrEqual( 15, $GLOBALS['balikovna_test_points_http_args']['timeout'] );
 		$this->assertSame( 'Ulice 1', $point['street'] );
 		$this->assertSame( 'Praha - Strašnice', $point['city'] );
