@@ -123,6 +123,9 @@ Plugin nabízí odstavec do zásad ochrany soukromí (Nastavení → Soukromí).
 
 == Changelog ==
 
+= 1.30.3 =
+* 🐛 Opravy chyb: accept pickup directories up to 16 MiB and harden the daily check ([#92](https://github.com/luberan/balikovna-woocommerce/issues/92))
+
 = 1.30.2 =
 * 🐛 Opravy chyb: preserve order privacy and shipping data across checkout and export ([#88](https://github.com/luberan/balikovna-woocommerce/issues/88))
 

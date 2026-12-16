@@ -2,7 +2,6 @@
 
 ## [1.30.3](https://github.com/luberan/balikovna-woocommerce/compare/v1.30.2...v1.30.3) (2026-12-16)
 
-
 ### 🐛 Opravy chyb
 
 * accept pickup directories up to 16 MiB and harden the daily check ([#92](https://github.com/luberan/balikovna-woocommerce/issues/92)) ([01fd2b6](https://github.com/luberan/balikovna-woocommerce/commit/01fd2b6c6801c956475bfd2ec15b9e16f8450540))
