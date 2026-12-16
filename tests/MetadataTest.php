@@ -409,6 +409,16 @@ final class MetadataTest extends TestCase {
 		$this->assertStringContainsString( "needs.directory.result == 'failure'", $report['if'] );
 		$this->assertSame( 'write', $report['permissions']['issues'] );
 		$this->assertArrayNotHasKey( 'issues', $workflow['permissions'] );
+
+		// The reason written by the check reaches the issue, also from a failed job.
+		$directory = $workflow['jobs']['directory'];
+		$check     = array_values( array_filter( $directory['steps'], function ( $step ) {
+			return isset( $step['run'] ) && 'php .github/scripts/check-points-api.php' === $step['run'];
+		} ) );
+		$this->assertCount( 1, $check );
+		$this->assertSame( '${{ steps.' . $check[0]['id'] . '.outputs.reason }}', $directory['outputs']['reason'] );
+		$this->assertSame( '${{ needs.directory.outputs.reason }}', end( $report['steps'] )['env']['DIRECTORY_REASON'] );
+		$this->assertSame( 'node .github/scripts/report-points-contract.cjs', end( $report['steps'] )['run'] );
 	}
 
 	public function test_ci_cancels_only_stale_ci_runs_and_retains_failure_diagnostics(): void {

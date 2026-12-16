@@ -104,14 +104,27 @@ function incident(state = 'open', overrides = {}) {
   return { number: 12, state, body: marker, user: { login: 'github-actions[bot]' }, ...overrides };
 }
 
-function report(pages, result = 'failure', request = () => ({ number: 99 })) {
+function report(pages, result = 'failure', request = () => ({ number: 99 }), reason = undefined) {
   const calls = [];
   reportContract((method, endpoint, body) => {
     calls.push({ method, endpoint, body });
     return method === 'GET' ? pages : request(method, endpoint, body);
-  }, { repository: 'owner/repo', result, runUrl: 'https://github.com/owner/repo/actions/runs/123/attempts/2' });
+  }, { repository: 'owner/repo', result, runUrl: 'https://github.com/owner/repo/actions/runs/123/attempts/2', reason });
   return calls;
 }
+
+test('The issue states why the check failed, kept to one inert line', () => {
+  const created = report([[]], 'failure', () => ({ number: 99 }), 'BALIKOVNY directory has 12.5 MiB, 78 % of the plugin limit of 16.0 MiB (warning from 75 %).');
+  assert.match(created[1].body.body, /^Reason: `BALIKOVNY directory has 12\.5 MiB, 78 % of the plugin limit of 16\.0 MiB \(warning from 75 %\)\.`$/m);
+
+  const updated = report([[incident()]], 'failure', () => ({}), 'cURL 28:\nConnection `timed out` @someone');
+  assert.match(updated[1].body.body, /^Reason: `cURL 28: Connection timed out @someone`$/m);
+  assert.match(report([[]], 'failure', () => ({ number: 99 }), 'x'.repeat(600))[1].body.body, /^Reason: `x{500}`$/m);
+
+  for (const reason of [undefined, '', ' \n ']) {
+    assert.doesNotMatch(report([[]], 'failure', () => ({ number: 99 }), reason)[1].body.body, /Reason:/);
+  }
+});
 
 test('The first failure creates one identifiable issue linked to the failed attempt', () => {
   const calls = report([[]]);

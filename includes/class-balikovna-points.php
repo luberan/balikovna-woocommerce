@@ -19,6 +19,13 @@ class Points {
 	const LOCK_TTL    = 2 * MINUTE_IN_SECONDS;
 	const TYPES       = array( 'BALIKOVNY', 'POST_OFFICE' );
 
+	/**
+	 * Largest decompressed directory accepted from the API; the daily contract check uses it too.
+	 *
+	 * The December 2026 Balíkovna directory had 7.1 MiB, about 16 000 points.
+	 */
+	const MAX_RESPONSE_BYTES = 16 * MB_IN_BYTES;
+
 	public static function init() {
 		add_action( Tracking_Scheduler::POINTS_HOOK, array( __CLASS__, 'refresh_from_action' ) );
 		add_action( 'admin_init', array( __CLASS__, 'maintain' ) );
@@ -191,7 +198,7 @@ class Points {
 				array(
 					'timeout'             => 15,
 					'redirection'         => 0,
-					'limit_response_size' => 8 * MB_IN_BYTES,
+					'limit_response_size' => self::MAX_RESPONSE_BYTES,
 					'user-agent'          => 'Balikovna-WooCommerce/' . BALIKOVNA_WC_VERSION,
 				)
 			);
