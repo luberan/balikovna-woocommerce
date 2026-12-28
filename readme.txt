@@ -7,7 +7,7 @@ Requires PHP: 7.4
 WC requires at least: 10.8
 WC tested up to: 11.4
 <!-- x-release-please-start-version -->
-Stable tag: 1.30.3
+Stable tag: 1.30.4
 <!-- x-release-please-end -->
 License: GPLv3 or later
 
@@ -122,6 +122,9 @@ Plugin nabízí odstavec do zásad ochrany soukromí (Nastavení → Soukromí).
 * Akceptační testy skutečných platebních bran, nAPI a importu Podání Online.
 
 == Changelog ==
+
+= 1.30.4 =
+* 🐛 Opravy chyb: require a pickup point on every checkout path and support WooCommerce 11.4 ([#100](https://github.com/luberan/balikovna-woocommerce/issues/100))
 
 = 1.30.3 =
 * 🐛 Opravy chyb: accept pickup directories up to 16 MiB and harden the daily check ([#92](https://github.com/luberan/balikovna-woocommerce/issues/92))

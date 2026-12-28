@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.30.4](https://github.com/luberan/balikovna-woocommerce/compare/v1.30.3...v1.30.4) (2026-12-28)
+
+### 🐛 Opravy chyb
+
+* require a pickup point on every checkout path and support WooCommerce 11.4 ([#100](https://github.com/luberan/balikovna-woocommerce/issues/100)) ([df048c1](https://github.com/luberan/balikovna-woocommerce/commit/df048c197a13c9b67b496db1c8527f2ff52ee9f2))
+
 ## [1.30.3](https://github.com/luberan/balikovna-woocommerce/compare/v1.30.2...v1.30.3) (2026-12-16)
 
 ### 🐛 Opravy chyb
