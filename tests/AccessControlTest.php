@@ -183,6 +183,37 @@ final class AccessControlTest extends TestCase {
 		$this->addToAssertionCount( 1 );
 	}
 
+	public function test_every_store_api_payment_route_refuses_an_order_that_cannot_be_shipped(): void {
+		$point   = Points::validate( array( 'id' => 'B10000' ), 'balikovna' );
+		$contact = array( 'billing_email' => 'customer@example.test', 'billing_phone' => '+420777123456' );
+		$codes   = function ( array $meta, array $address, $method = 'balikovna' ) {
+			$errors = new WP_Error();
+			$order  = new WC_Order( array( new WC_Order_Item_Shipping( $method, '4', $meta, 10 ) ), array(), $address );
+			( new Blocks() )->validate_order_before_payment( $order, $errors );
+			return $errors->get_error_codes();
+		};
+
+		$this->assertSame( array( 'balikovna_point_required' ), $codes( array( Order::META_DATA_VERSION => Order::DATA_VERSION ), $contact ) );
+		$this->assertSame( array( 'balikovna_email_required', 'balikovna_phone_required' ), $codes( array( Order::META_KEY => $point ), array() ) );
+		$this->assertSame( array(), $codes( array( Order::META_KEY => $point ), $contact ) );
+		$this->assertSame( array(), $codes( array(), array(), 'flat_rate' ), 'Orders of other carriers are not validated.' );
+
+		( new Blocks() )->validate_order_before_payment( null, null );
+	}
+
+	public function test_block_checkout_accepts_the_phone_of_the_shipping_address(): void {
+		$point = Points::validate( array( 'id' => 'B10000' ), 'balikovna' );
+		$order = new WC_Order(
+			array( new WC_Order_Item_Shipping( 'balikovna', '4', array( Order::META_KEY => $point ), 10 ) ),
+			array(),
+			array( 'billing_email' => 'customer@example.test', 'shipping_phone' => '+420 606 123 456' )
+		);
+
+		( new Blocks() )->update_order_from_request( $order, $this->store_api_request() );
+
+		$this->assertSame( '', $order->get_billing_phone(), 'The phone of the recipient does not become the phone of the payer.' );
+	}
+
 	public function test_paying_an_existing_order_does_not_copy_another_carts_phone(): void {
 		$point = Points::validate( array( 'id' => 'B10000' ), 'balikovna' );
 		Checkout::set_session_selections(

@@ -15,7 +15,7 @@
  * Requires at least: 6.9
  * Requires Plugins: woocommerce
  * WC requires at least: 10.8
- * WC tested up to: 11.3
+ * WC tested up to: 11.4
  *
  * @package Balikovna_WC
  */

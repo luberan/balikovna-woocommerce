@@ -50,7 +50,7 @@ Komunikace s výdejními místy probíhá přes oficiální widget České pošt
   - Příjemce a adresa se přebírají jako celek z dodacích údajů; fakturační údaje se použijí jen při chybějících dodacích údajích. Prázdná dodací firma nebo druhý řádek adresy se nedoplňuje z fakturace.
   - Finanční částky se exportují pouze v CZK, dobírka v celých korunách po odečtení refundací a jen na první zásilce objednávky. Dobírkovou objednávku bez kladné částky k vybrání export odmítne.
   - Variabilní symbol ve sloupci J je číslo objednávky, pokud má nejvýše 10 číslic; číslo s písmeny nebo delší (např. z pluginu pro vlastní číslování) se nahradí číselným ID objednávky
-  - Telefon ve sloupci K používá mezinárodní zápis `00420…` namísto `+420…`, bez vloženého apostrofu. Ochrana ostatních hodnot CSV proti vzorcům zůstává aktivní.
+  - Telefon ve sloupci K patří příjemci: platné mobilní číslo z dodací adresy má přednost před fakturačním. Používá mezinárodní zápis `00420…` namísto `+420…`, bez vloženého apostrofu. Ochrana ostatních hodnot CSV proti vzorcům zůstává aktivní.
   - Import v Podání Online musí být nakonfigurovaný pro uvedené sloupce A–O a kódy odpovídající smlouvě odesílatele
 - Nástroje WordPressu pro **osobní údaje**: návrh textu do zásad ochrany soukromí, export a výmaz výdejního místa a podacího čísla spolu s objednávkou
 - **HPOS** ready (High-Performance Order Storage), kompatibilní s Cart/Checkout blocks
@@ -66,7 +66,7 @@ Komunikace s výdejními místy probíhá přes oficiální widget České pošt
 | | Minimum | Testováno |
 |---|---|---|
 | WordPress | 6.9 | 7.2 |
-| WooCommerce | 10.8 | 11.3.2 |
+| WooCommerce | 10.8 | 11.4.1 |
 | PHP | 7.4 | 8.6 |
 
 CI ověřuje minimální i aktuální kombinaci WordPressu/WooCommerce pro CPT i HPOS. Instalace používá skutečný distribuční ZIP; na PHP 8.5 a 8.6 se ověřuje také upgrade z připnutého vydání se zachováním nastavení a dat objednávek. Podrobnosti a lokální příkazy jsou v [testovací dokumentaci](tests/README.md).

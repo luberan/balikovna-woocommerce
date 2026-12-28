@@ -43,14 +43,14 @@ Potřebujete PHP s `mysqli`, `pdo_mysql`, `curl`, `zip`, `mbstring`, `openssl` a
 
 | Profil | WordPress | WooCommerce | PHP v CI | Úložiště |
 |---|---|---|---|---|
-| `current` (výchozí) | 7.2 | 11.3.2 | 7.4, 8.5, 8.6 | CPT, HPOS |
+| `current` (výchozí) | 7.2 | 11.4.1 | 7.4, 8.5, 8.6 | CPT, HPOS |
 | `minimum` | 6.9 | 10.8.0 | 7.4 | CPT, HPOS |
 
 MariaDB 11.4.9 pokrývá všechny řádky tabulky. Na MySQL 8.4 se navíc spouští profil `current` s PHP 8.5 a 8.6 pro CPT i HPOS. V těchto verzích PHP se na obou databázích ověřuje také aktualizace z vydání připnutého v `upgrade`.
 
 Profil se vybírá přes `BALIKOVNA_TEST_VERSION_PROFILE`. Integrační test porovnává skutečně načtené verze a režim úložiště s vybraným profilem, nestačí tedy pouze označení jobu. Pro jiný profil nebo režim úložiště použijte nový testovací adresář a databázi.
 
-Frameworkové stuby `php-stubs/*` se neaktualizují samostatnými Dependabot PR. Při změně aktuálního WordPressu/WooCommerce aktualizujte společně Composer stuby a lock, profil v [versions.json](versions.json), SHA-256 odpovídajícího WooCommerce GitHub release ZIPu, metadata, dokumentaci a regresní testy. Minimální profil se tím nemění. Stuby WordPressu a WooCommerce nevycházejí pro každé opravné vydání. Stačí, aby patřily do stejné větve `X.Y` jako testovaná verze a nebyly novější.
+Frameworkové stuby `php-stubs/*` se neaktualizují samostatnými Dependabot PR. Při změně aktuálního WordPressu/WooCommerce aktualizujte společně Composer stuby a lock, profil v [versions.json](versions.json), SHA-256 odpovídajícího WooCommerce GitHub release ZIPu, metadata, dokumentaci a regresní testy. Minimální profil se tím nemění. Stuby WordPressu a WooCommerce nevycházejí pro každé opravné vydání. Nesmějí být novější než testovaná verze. Stuby WordPressu patří do stejné větve `X.Y`; stuby WooCommerce vycházejí se zpožděním, proto smějí zaostávat nejvýše o jednu větev `X.Y`.
 
 Příklad pro Bash:
 

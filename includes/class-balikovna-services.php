@@ -151,6 +151,22 @@ class Services {
 		return preg_replace( '/[\s().-]+/', '', trim( (string) $phone ) );
 	}
 
+	/**
+	 * Phone of the person who receives the parcel.
+	 *
+	 * The block checkout asks for a phone in both addresses. A valid phone of the shipping
+	 * address belongs to the recipient; otherwise the billing phone is used.
+	 *
+	 * @param mixed    $shipping_phone Phone of the shipping address.
+	 * @param mixed    $billing_phone  Phone of the billing address.
+	 * @param string[] $service_ids    Selected service IDs.
+	 * @return string
+	 */
+	public static function recipient_phone( $shipping_phone, $billing_phone, array $service_ids = array() ) {
+		$phone = self::is_valid_recipient_phone( $shipping_phone, $service_ids ) ? $shipping_phone : $billing_phone;
+		return self::normalize_recipient_phone( $phone );
+	}
+
 	public static function is_valid_recipient_phone( $phone, array $service_ids = array() ) {
 		$normalized_phone = self::normalize_recipient_phone( $phone );
 		$valid_phone      = 1 === preg_match( '/^(?:\+420|00420)[67]\d{8}$/', $normalized_phone );

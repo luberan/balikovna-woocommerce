@@ -91,6 +91,30 @@ final class ShippingAndOrderTest extends TestCase {
 		$this->assertNull( $method->resolve( '5|-10', 1 ) );
 	}
 
+	public function test_package_exactly_at_a_limit_is_offered_despite_binary_rounding(): void {
+		$package = function ( array $lines ) {
+			$contents = array();
+			foreach ( $lines as $line ) {
+				$contents[] = array( 'data' => new Balikovna_Test_Product( $line[0], $line[2] ), 'quantity' => $line[1], 'line_total' => 100, 'line_tax' => 0 );
+			}
+			return array( 'destination' => array( 'country' => 'CZ' ), 'contents' => $contents );
+		};
+		$small   = array( 10, 10, 1 );
+		$method  = new Balikovna_Test_Shipping_Method();
+		$lines   = array( array( 0.1, 3, $small ), array( 8.3, 1, $small ), array( 6.4, 1, $small ) );
+		$this->assertGreaterThan( 15.0, 0.1 * 3 + 8.3 + 6.4, 'The fixture reproduces the binary rounding.' );
+
+		$this->assertSame( 79.0, $method->cost_for( $package( $lines ) ) );
+		$this->assertNull( $method->cost_for( $package( array_merge( $lines, array( array( 0.001, 1, $small ) ) ) ) ), 'One gram over the limit is refused.' );
+
+		$method->resolve( "15|159\n20|199", 1 );
+		$this->assertSame( 159.0, $method->cost_for( $package( $lines ), 'balikovna', '', '', 'weight' ) );
+
+		// 3 x 16.1 + 1.7 cm stacks to exactly 50 cm.
+		$stack = array( array( 1, 3, array( 50, 50, 16.1 ) ), array( 1, 1, array( 50, 50, 1.7 ) ) );
+		$this->assertSame( 79.0, $method->cost_for( $package( $stack ) ) );
+	}
+
 	public function test_shipping_settings_action_calls_the_boolean_saver_once(): void {
 		$method = new class() extends Shipping_Method_Base {
 			public $title = '';

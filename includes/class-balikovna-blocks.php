@@ -81,6 +81,8 @@ class Blocks {
 			10,
 			2
 		);
+		// Checkout routes for shopping agents (WooCommerce 11.4) create the order without the action above.
+		add_action( 'woocommerce_checkout_validate_order_before_payment', array( $this, 'validate_order_before_payment' ), 10, 2 );
 		// WooCommerce enqueues integration scripts whenever the block renders,
 		// including blocks placed in templates or synced patterns.
 		add_action( 'woocommerce_blocks_checkout_block_registration', array( $this, 'register_integration' ) );
@@ -198,29 +200,49 @@ class Blocks {
 		}
 
 		$shipments = Order::get_shipments( $order, $existing_order );
+		if ( ! $existing_order ) {
+			Checkout::apply_session_phone_to_order( $order, array_column( $shipments, 'serviceId' ) );
+		}
+		$errors = $this->shipment_errors( $order, $shipments );
+		if ( $errors ) {
+			$raw_code = array_key_first( $errors );
+			throw new RouteException( sanitize_key( $raw_code ), esc_html( $errors[ $raw_code ] ), 400 );
+		}
+	}
+
+	/**
+	 * Refuse an order that cannot be shipped on every Store API route that takes payment.
+	 *
+	 * @param mixed $order  Order about to be paid.
+	 * @param mixed $errors Error collector provided by WooCommerce.
+	 */
+	public function validate_order_before_payment( $order, $errors ) {
+		if ( ! $order instanceof \WC_Order || ! $errors instanceof \WP_Error ) {
+			return;
+		}
+		foreach ( $this->shipment_errors( $order, Order::get_shipments( $order ) ) as $code => $message ) {
+			$errors->add( $code, $message );
+		}
+	}
+
+	/**
+	 * @param \WC_Order $order     Order about to be paid.
+	 * @param array[]   $shipments Shipments from Order::get_shipments().
+	 * @return array<string,string> Messages keyed by error code.
+	 */
+	private function shipment_errors( \WC_Order $order, array $shipments ) {
 		foreach ( $shipments as $shipment ) {
 			if ( ! empty( $shipment['service']['pickup'] ) && empty( $shipment['point']['id'] ) ) {
-				throw new RouteException(
-					'balikovna_point_required',
-					esc_html__( 'Prosím zvolte výdejní místo pro každý balík.', 'balikovna-wc' ),
-					400
-				);
+				return array( 'balikovna_point_required' => __( 'Prosím zvolte výdejní místo pro každý balík.', 'balikovna-wc' ) );
 			}
 		}
 
 		$service_ids = array_column( $shipments, 'serviceId' );
-		if ( ! $existing_order ) {
-			Checkout::apply_session_phone_to_order( $order, $service_ids );
-		}
-		$contact_errors = Services::recipient_contact_errors(
+		return Services::recipient_contact_errors(
 			$service_ids,
 			$order->get_billing_email(),
-			$order->get_billing_phone()
+			Services::recipient_phone( $order->get_shipping_phone(), $order->get_billing_phone(), $service_ids )
 		);
-		if ( $contact_errors ) {
-			$raw_code = array_key_first( $contact_errors );
-			throw new RouteException( sanitize_key( $raw_code ), esc_html( $contact_errors[ $raw_code ] ), 400 );
-		}
 	}
 
 	/**

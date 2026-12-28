@@ -169,10 +169,11 @@ class Export {
 		}
 
 		$service_ids    = array_column( $shipments, 'serviceId' );
+		$phone          = Services::recipient_phone( $order->get_shipping_phone(), $order->get_billing_phone(), $service_ids );
 		$contact_errors = Services::recipient_contact_errors(
 			$service_ids,
 			$order->get_billing_email(),
-			$order->get_billing_phone()
+			$phone
 		);
 		if ( $contact_errors ) {
 			return $this->order_error( $order, reset( $contact_errors ) );
@@ -195,7 +196,6 @@ class Export {
 		$recipient_a    = $company ? $company : $last_name;
 		$recipient_b    = $company ? '' : $first_name;
 		$subject        = $company ? 'P' : $default_subj;
-		$phone          = Services::normalize_recipient_phone( $order->get_billing_phone() );
 		$single_package = 1 === count( $order->get_shipping_methods() );
 		$signature      = Order::contents_signature( $order );
 		$rows           = array();

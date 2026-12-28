@@ -5,7 +5,7 @@ Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
 WC requires at least: 10.8
-WC tested up to: 11.3
+WC tested up to: 11.4
 <!-- x-release-please-start-version -->
 Stable tag: 1.30.3
 <!-- x-release-please-end -->
@@ -93,7 +93,7 @@ Akce `balikovna_wc_shipment_status_changed` se spustí po skutečné změně kó
 
 == CSV pro Podání Online ==
 
-Hlavičky a struktura odpovídají importní šabloně Podání Online (sloupce A-O) potvrzené podporou ČP. Každý shipping item tvoří samostatný řádek s vlastní hmotností a hodnotou obsahu. Pro **NB** se použije `Balíkova` a ID balíkovny, pro **NP** adresa, PSČ a město vybrané pošty. Sloupec **Služby** se naplní z nastavení konkrétní shipping metody. Export přijímá jen CZK, dobírku po odečtení refundací zaokrouhlí na celé koruny a dobírkovou objednávku bez kladné částky odmítne. Variabilní symbol je číslo objednávky, pokud má nejvýše 10 číslic, jinak číselné ID objednávky. Při neúplné zásilce export nevytvoří částečný soubor. Import v Podání Online musí mít odpovídající mapování A-O a smluvní kódy. Lze jej upravit filtrem `balikovna_wc_export_row`.
+Hlavičky a struktura odpovídají importní šabloně Podání Online (sloupce A-O) potvrzené podporou ČP. Každý shipping item tvoří samostatný řádek s vlastní hmotností a hodnotou obsahu. Pro **NB** se použije `Balíkova` a ID balíkovny, pro **NP** adresa, PSČ a město vybrané pošty. Sloupec **Služby** se naplní z nastavení konkrétní shipping metody. Export přijímá jen CZK, dobírku po odečtení refundací zaokrouhlí na celé koruny a dobírkovou objednávku bez kladné částky odmítne. Variabilní symbol je číslo objednávky, pokud má nejvýše 10 číslic, jinak číselné ID objednávky. Telefon patří příjemci: platné mobilní číslo z dodací adresy má přednost před fakturačním. Při neúplné zásilce export nevytvoří částečný soubor. Import v Podání Online musí mít odpovídající mapování A-O a smluvní kódy. Lze jej upravit filtrem `balikovna_wc_export_row`.
 
 == Externí služby a soukromí ==
 

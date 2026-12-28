@@ -208,6 +208,7 @@ class WC_Order {
 	public function get_billing_last_name() { return $this->address['billing_last_name'] ?? ''; }
 	public function get_billing_company() { return $this->address['billing_company'] ?? ''; }
 	public function get_billing_email() { return $this->address['billing_email'] ?? ''; }
+	public function get_shipping_phone() { return $this->address['shipping_phone'] ?? ''; }
 	public function get_billing_phone() { return $this->address['billing_phone'] ?? ''; }
 	public function set_billing_phone( $phone ) { $this->address['billing_phone'] = $phone; }
 	public function get_payment_method() { return $this->address['payment_method'] ?? ''; }

@@ -64,7 +64,7 @@
 			var $button = $('<button>', { type: 'button', 'class': 'button balikovna-open' })
 				.text(point ? BalikovnaWC.i18n.change : BalikovnaWC.i18n.choose);
 			var $selected = $('<div>', { 'class': 'balikovna-selected', 'aria-live': 'polite' });
-			var $error = $('<div>', { 'class': 'balikovna-error', role: 'alert', hidden: true });
+			var $error = $('<div>', { 'class': 'balikovna-error', role: 'alert', hidden: 'hidden' });
 			appendPoint($selected, point);
 			$button.on('click.balikovna', function () {
 				openModal(context, $button[0], $error);
@@ -96,7 +96,7 @@
 			'class': 'balikovna-modal__close',
 			'aria-label': BalikovnaWC.i18n.close
 		}).html('&times;');
-		var $message = $('<div>', { 'class': 'balikovna-modal__message', role: 'alert', hidden: true });
+		var $message = $('<div>', { 'class': 'balikovna-modal__message', role: 'alert', hidden: 'hidden' });
 		var $startSentinel = $('<span>', { 'class': 'balikovna-modal__sentinel', tabindex: '0' });
 		var $endSentinel = $('<span>', { 'class': 'balikovna-modal__sentinel', tabindex: '0' });
 		var $iframe = $('<iframe>', {

@@ -265,12 +265,16 @@ class Checkout {
 	}
 
 	public function validate_selection( $data, $errors ) {
-		$rates      = isset( $data['shipping_method'] ) && is_array( $data['shipping_method'] ) ? $data['shipping_method'] : array();
+		$rates      = self::rates_for_order( $data );
 		$chosen     = self::pickup_services_from_rates( $rates );
 		$selections = self::get_session_selections( false );
 		foreach ( $chosen as $package_key => $service ) {
 			if ( empty( $selections[ $package_key ]['point']['id'] ) || $service['rateId'] !== $selections[ $package_key ]['rateId'] ) {
 				$errors->add( 'balikovna_point_required', __( 'Prosím zvolte výdejní místo pro každý balík.', 'balikovna-wc' ) );
+				if ( ! isset( $data['shipping_method'][ $package_key ] ) || $service['rateId'] !== $data['shipping_method'][ $package_key ] ) {
+					// The form still shows the replaced rate and no picker; ask WooCommerce to reload it.
+					WC()->session->set( 'refresh_totals', true );
+				}
 				break;
 			}
 		}
@@ -279,15 +283,39 @@ class Checkout {
 		$email       = isset( $data['billing_email'] ) && is_scalar( $data['billing_email'] ) ? (string) $data['billing_email'] : '';
 		$phone       = isset( $data['billing_phone'] ) && is_scalar( $data['billing_phone'] ) ? (string) $data['billing_phone'] : '';
 		$phone       = self::recipient_phone_with_session_fallback( $phone, $service_ids );
+		$phone       = Services::recipient_phone( $data['shipping_phone'] ?? '', $phone, $service_ids );
 		foreach ( Services::recipient_contact_errors( $service_ids, $email, $phone ) as $code => $message ) {
 			$errors->add( $code, $message );
 		}
 	}
 
 	public function save_to_order( $order, $data ) {
-		$rates = isset( $data['shipping_method'] ) && is_array( $data['shipping_method'] ) ? $data['shipping_method'] : array();
-		self::apply_session_phone_to_order( $order, self::service_ids_from_rates( $rates ) );
+		self::apply_session_phone_to_order( $order, self::service_ids_from_rates( self::rates_for_order( $data ) ) );
 		Order::sync_order_summary( $order, false );
+	}
+
+	/**
+	 * Shipping rates WooCommerce puts on the order that is being placed.
+	 *
+	 * It takes them from the session, not from the submitted form. A submitted rate that is
+	 * missing or no longer offered has already been replaced there by the default rate, which
+	 * can need a pickup point the customer was never asked for.
+	 *
+	 * @param mixed $data Submitted checkout data.
+	 * @return array<int|string,mixed> Rate IDs keyed by package.
+	 */
+	private static function rates_for_order( $data ) {
+		$woocommerce = WC();
+		$cart        = $woocommerce->cart ?? null;
+		if ( $cart && is_callable( array( $cart, 'needs_shipping' ) ) && ! $cart->needs_shipping() ) {
+			return array();
+		}
+		// The session can still hold rates of packages the cart no longer has.
+		$packages = is_callable( array( $woocommerce, 'shipping' ) ) ? $woocommerce->shipping()->get_packages() : array();
+		if ( is_array( $packages ) && $packages ) {
+			return array_intersect_key( self::chosen_shipping_rates(), $packages );
+		}
+		return isset( $data['shipping_method'] ) && is_array( $data['shipping_method'] ) ? $data['shipping_method'] : array();
 	}
 
 	public function clear_session() {
@@ -308,12 +336,15 @@ class Checkout {
 	}
 
 	/**
-	 * Return validated session selections, optionally pruning stale rates.
+	 * Return validated session selections, by default only those of the chosen rates.
 	 *
-	 * @param bool $prune Whether to remove selections for no longer chosen rates.
+	 * The others stay in the session. A cart request of another block can run while the customer
+	 * compares shipping methods, and the picker on the page keeps showing their point.
+	 *
+	 * @param bool $only_chosen Whether to leave out selections for rates that are not chosen now.
 	 * @return array<string,array>
 	 */
-	public static function get_session_selections( $prune = true ) {
+	public static function get_session_selections( $only_chosen = true ) {
 		if ( ! function_exists( 'WC' ) || ! WC()->session ) {
 			return array();
 		}
@@ -348,17 +379,17 @@ class Checkout {
 			$valid[ $normalized_key ] = $normalized_selection;
 		}
 
-		if ( $prune ) {
+		if ( $stored !== $valid ) {
+			self::set_session_selections( $valid );
+		}
+
+		if ( $only_chosen ) {
 			$chosen = self::chosen_pickup_services();
 			foreach ( $valid as $package_key => $selection ) {
 				if ( ! isset( $chosen[ $package_key ] ) || $chosen[ $package_key ]['rateId'] !== $selection['rateId'] ) {
 					unset( $valid[ $package_key ] );
 				}
 			}
-		}
-
-		if ( $stored !== $valid ) {
-			self::set_session_selections( $valid );
 		}
 		return $valid;
 	}
@@ -397,14 +428,9 @@ class Checkout {
 			return $phone;
 		}
 
-		// Only points of the currently chosen rates count. The others are skipped here instead of
-		// being pruned from the session: the picker on the page would keep showing them.
+		// Only points of the currently chosen rates count.
 		$phones = array();
-		$chosen = self::chosen_pickup_services();
-		foreach ( self::get_session_selections( false ) as $package_key => $selection ) {
-			if ( ! isset( $chosen[ $package_key ] ) || $chosen[ $package_key ]['rateId'] !== $selection['rateId'] ) {
-				continue;
-			}
+		foreach ( self::get_session_selections() as $selection ) {
 			if ( $service_ids && ! in_array( $selection['serviceId'], $service_ids, true ) ) {
 				continue;
 			}

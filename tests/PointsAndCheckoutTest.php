@@ -79,6 +79,67 @@ final class PointsAndCheckoutTest extends TestCase {
 		$this->assertSame( 'balikovna_point_required', $errors->get_error_code() );
 	}
 
+	/**
+	 * Run the classic validation with the packages and the chosen rates WooCommerce would use.
+	 */
+	private function classic_errors( array $packages, array $session_rates, array $data, $needs_shipping = true ) {
+		$original = $GLOBALS['balikovna_test_wc'];
+		$original->session->set( 'chosen_shipping_methods', $session_rates );
+		$GLOBALS['balikovna_test_wc'] = new class( $original->session, $packages, $needs_shipping ) {
+			public $session;
+			public $cart;
+			private $packages;
+			public function __construct( $session, $packages, $needs_shipping ) {
+				$this->session  = $session;
+				$this->packages = $packages;
+				$this->cart     = new class( $needs_shipping ) {
+					private $needs_shipping;
+					public function __construct( $needs_shipping ) { $this->needs_shipping = $needs_shipping; }
+					public function needs_shipping() { return $this->needs_shipping; }
+				};
+			}
+			public function shipping() { return $this; }
+			public function get_packages() { return $this->packages; }
+		};
+		try {
+			$errors = new WP_Error();
+			Checkout::instance()->validate_selection( $data, $errors );
+			return $errors->get_error_codes();
+		} finally {
+			$GLOBALS['balikovna_test_wc'] = $original;
+		}
+	}
+
+	public function test_classic_checkout_validates_the_rate_woocommerce_puts_on_the_order(): void {
+		$contact = array( 'billing_email' => 'customer@example.test', 'billing_phone' => '+420777123456' );
+		$package = array( array( 'contents' => array() ) );
+
+		// The submitted flat rate is gone or missing, so WooCommerce has fallen back to Balíkovna.
+		foreach ( array( array(), array( 'shipping_method' => array( 'flat_rate:9' ) ) ) as $submitted ) {
+			WC()->session->set( 'refresh_totals', null );
+			$this->assertSame( array( 'balikovna_point_required' ), $this->classic_errors( $package, array( 'balikovna:4' ), $contact + $submitted ) );
+			$this->assertTrue( WC()->session->get( 'refresh_totals' ), 'The form reloads, so the picker of the new rate appears.' );
+		}
+		// A rate remembered for a package the cart no longer has must not block the order.
+		$this->assertSame( array(), $this->classic_errors( $package, array( 'flat_rate:2', 'balikovna:4' ), $contact ) );
+	}
+
+	public function test_cart_without_shipping_ignores_a_stale_submitted_rate(): void {
+		$data = array( 'billing_email' => 'customer@example.test', 'billing_phone' => '', 'shipping_method' => array( 'balikovna:4' ) );
+		$this->assertSame( array(), $this->classic_errors( array(), array( 'balikovna:4' ), $data, false ) );
+	}
+
+	public function test_selection_survives_a_cart_request_while_another_rate_is_chosen(): void {
+		$selection = array( 'packageKey' => '0', 'rateId' => 'balikovna:4', 'serviceId' => 'balikovna', 'point' => Points::validate( array( 'id' => 'B10000' ), 'balikovna' ) );
+		Checkout::set_session_selections( array( '0' => $selection ) );
+
+		WC()->session->set( 'chosen_shipping_methods', array( 'flat_rate:2' ) );
+		$this->assertSame( array(), Checkout::get_session_selections() );
+
+		WC()->session->set( 'chosen_shipping_methods', array( 'balikovna:4' ) );
+		$this->assertSame( 'B10000', Checkout::get_session_selection( '0', 'balikovna:4' )['point']['id'] );
+	}
+
 	public function test_widget_phone_is_used_when_classic_checkout_phone_is_empty(): void {
 		WC()->session->set( 'chosen_shipping_methods', array( 'balikovna:4' ) );
 		$selection = Checkout::with_recipient_phone(

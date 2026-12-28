@@ -6,6 +6,7 @@
 	var Fragment = wp.element.Fragment;
 	var useState = wp.element.useState;
 	var useEffect = wp.element.useEffect;
+	var useMemo = wp.element.useMemo;
 	var registerPlugin = wp.plugins.registerPlugin;
 	var useSelect = ( wp.data && wp.data.useSelect ) || function () { return null; };
 	var SlotComponent = ( wc && wc.blocksCheckout && (
@@ -18,6 +19,8 @@
 	var config = ( wc && wc.wcSettings && typeof wc.wcSettings.getSetting === 'function' && wc.wcSettings.getSetting( NS + '_data', null ) ) || {};
 	var i18n = config.i18n || {};
 	var activeModal = null;
+	// Selectors must return the same value for the same store state, or every store change re-renders the picker.
+	var NONE = [];
 
 	function indexSelections( items ) {
 		var indexed = {};
@@ -210,6 +213,28 @@
 		} );
 	}, false );
 
+	function chosenPickupServices( packages ) {
+		var serviceIds = Object.keys( config.services || {} );
+		var chosen = [];
+		packages.forEach( function ( shippingPackage, packageIndex ) {
+			var packageKey = shippingPackage.package_id !== undefined ? String( shippingPackage.package_id ) : String( packageIndex );
+			( shippingPackage.shipping_rates || [] ).forEach( function ( rate ) {
+				if ( ! rate.selected || ! rate.rate_id ) return;
+				var rateId = String( rate.rate_id );
+				var serviceId = rateId.split( ':' )[ 0 ];
+				if ( serviceIds.indexOf( serviceId ) !== -1 ) {
+					chosen.push( {
+						packageKey: packageKey,
+						rateId: rateId,
+						serviceId: serviceId,
+						service: config.services[ serviceId ]
+					} );
+				}
+			} );
+		} );
+		return chosen;
+	}
+
 	function Picker() {
 		var localState = useState( {} );
 		var localSelections = localState[ 0 ];
@@ -217,45 +242,29 @@
 		var errorState = useState( {} );
 		var errors = errorState[ 0 ];
 		var setErrors = errorState[ 1 ];
-		var serviceIds = Object.keys( config.services || {} );
 
-		var chosenServices = useSelect( function ( select ) {
+		var shippingPackages = useSelect( function ( select ) {
 			try {
 				var store = select( 'wc/store/cart' );
-				var packages = store && store.getShippingRates ? store.getShippingRates() : [];
-				var chosen = [];
-				packages.forEach( function ( shippingPackage, packageIndex ) {
-					var packageKey = shippingPackage.package_id !== undefined ? String( shippingPackage.package_id ) : String( packageIndex );
-					( shippingPackage.shipping_rates || [] ).forEach( function ( rate ) {
-						if ( ! rate.selected || ! rate.rate_id ) return;
-						var rateId = String( rate.rate_id );
-						var serviceId = rateId.split( ':' )[ 0 ];
-						if ( serviceIds.indexOf( serviceId ) !== -1 ) {
-							chosen.push( {
-								packageKey: packageKey,
-								rateId: rateId,
-								serviceId: serviceId,
-								service: config.services[ serviceId ]
-							} );
-						}
-					} );
-				} );
-				return chosen;
+				return store && store.getShippingRates ? store.getShippingRates() : NONE;
 			} catch ( error ) {
-				return [];
+				return NONE;
 			}
-		}, [] ) || [];
+		}, [] ) || NONE;
+		var chosenServices = useMemo( function () {
+			return Array.isArray( shippingPackages ) ? chosenPickupServices( shippingPackages ) : NONE;
+		}, [ shippingPackages ] );
 
 		var persistedSelections = useSelect( function ( select ) {
 			try {
 				var store = select( 'wc/store/cart' );
 				var data = store && store.getCartData ? store.getCartData() : null;
 				var extension = data && data.extensions ? data.extensions[ NS ] : null;
-				return extension && Array.isArray( extension.selections ) ? extension.selections : [];
+				return extension && Array.isArray( extension.selections ) ? extension.selections : NONE;
 			} catch ( error ) {
-				return [];
+				return NONE;
 			}
-		}, [] ) || [];
+		}, [] ) || NONE;
 
 		var persistedSignature = JSON.stringify( persistedSelections );
 		useEffect( function () {

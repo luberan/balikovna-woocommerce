@@ -38,6 +38,52 @@ final class WorkflowRegressionTest extends Balikovna_Integration_Test_Case {
 		$this->assertSame( 'B10000', Order::get_point( $order )['id'] );
 	}
 
+	public function test_classic_checkout_refuses_a_pickup_rate_that_replaced_an_unavailable_one(): void {
+		if ( ! WC()->cart ) {
+			wc_load_cart();
+		}
+		$fixture = json_decode( file_get_contents( getenv( 'BALIKOVNA_TEST_SITE' ) . '/fixture-data.json' ), true );
+		WC()->customer->set_props( array( 'billing_country' => 'CZ', 'shipping_country' => 'CZ', 'shipping_postcode' => '10000', 'shipping_city' => 'Praha' ) );
+		WC()->cart->empty_cart();
+		WC()->cart->add_to_cart( $fixture['product_id'] );
+		try {
+			// The customer submitted a rate the shop has removed in the meantime.
+			WC()->session->set( 'chosen_shipping_methods', array( 'flat_rate:999999' ) );
+			WC()->cart->calculate_totals();
+			$this->assertSame( array( $fixture['rate_id'] ), array_values( WC()->session->get( 'chosen_shipping_methods' ) ), 'WooCommerce falls back to the pickup rate.' );
+			$errors = new WP_Error();
+			do_action(
+				'woocommerce_after_checkout_validation',
+				array( 'shipping_method' => array( 'flat_rate:999999' ), 'billing_email' => 'integration@example.test', 'billing_phone' => '+420700000001' ),
+				$errors
+			);
+			$this->assertSame( array( 'balikovna_point_required' ), $errors->get_error_codes() );
+		} finally {
+			WC()->cart->empty_cart();
+		}
+	}
+
+	public function test_store_api_refuses_payment_of_an_order_without_a_pickup_point(): void {
+		$order = $this->order( 'balikovna' );
+		$item  = array_values( $order->get_shipping_methods() )[0];
+		$item->update_meta_data( Order::META_DATA_VERSION, Order::DATA_VERSION );
+		$item->save();
+		$controller = new Automattic\WooCommerce\StoreApi\Utilities\OrderController();
+		$validate   = function () use ( $controller, $order ) {
+			try {
+				$controller->validate_existing_order_before_payment( $order );
+			} catch ( Automattic\WooCommerce\StoreApi\Exceptions\RouteException $error ) {
+				return $error->getMessage();
+			}
+			return '';
+		};
+		$this->assertSame( 'Prosím zvolte výdejní místo pro každý balík.', $validate() );
+
+		$item->update_meta_data( Order::META_KEY, array( 'id' => 'B10000', 'type' => 'BALIKOVNY' ) );
+		$item->save();
+		$this->assertSame( '', $validate() );
+	}
+
 	public function test_privacy_export_and_erasure_cover_shipping_methods_no_longer_registered(): void {
 		$order = $this->order( 'balikovna', 'BA1234567890A' );
 		$item  = array_values( $order->get_shipping_methods() )[0];

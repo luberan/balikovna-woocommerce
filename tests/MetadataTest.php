@@ -23,19 +23,21 @@ final class MetadataTest extends TestCase {
 		$this->assertMatchesRegularExpression( '/^Tested up to: 7\.2\r?$/m', $readme );
 		$this->assertStringContainsString( '| WordPress | 6.9 | 7.2 |', file_get_contents( $this->rootPath( 'README.md' ) ) );
 		$this->assertStringContainsString( 'WC requires at least: 10.8', $plugin );
-		$this->assertStringContainsString( 'WC tested up to: 11.3', $plugin );
+		$this->assertStringContainsString( 'WC tested up to: 11.4', $plugin );
 		$this->assertStringContainsString( 'WC requires at least: 10.8', $readme );
-		$this->assertStringContainsString( 'WC tested up to: 11.3', $readme );
-		$this->assertStringContainsString( '| WooCommerce | 10.8 | 11.3.2 |', file_get_contents( $this->rootPath( 'README.md' ) ) );
+		$this->assertStringContainsString( 'WC tested up to: 11.4', $readme );
+		$this->assertStringContainsString( '| WooCommerce | 10.8 | 11.4.1 |', file_get_contents( $this->rootPath( 'README.md' ) ) );
 		$profiles = json_decode( file_get_contents( $this->rootPath( 'tests/versions.json' ) ), true );
 		$versions = $profiles['current'];
 		$composer = json_decode( file_get_contents( $this->rootPath( 'composer.json' ) ), true );
 		$this->assertSame( '7.2', $versions['wordpress'] );
-		// Framework stubs can lag a patch release. WordPress spells X.Y.0 as X.Y.
-		foreach ( array( 'wordpress', 'woocommerce' ) as $framework ) {
+		// Framework stubs can lag a patch release, those of WooCommerce also a minor one. WordPress spells X.Y.0 as X.Y.
+		foreach ( array( 'wordpress' => 0, 'woocommerce' => 1 ) as $framework => $minor_lag ) {
 			$stub   = $composer['require-dev'][ "php-stubs/{$framework}-stubs" ];
 			$tested = array_pad( explode( '.', $versions[ $framework ] ), 3, '0' );
-			$this->assertSame( array_slice( $tested, 0, 2 ), array_slice( explode( '.', $stub ), 0, 2 ) );
+			$branch = explode( '.', $stub );
+			$this->assertSame( $tested[0], $branch[0] );
+			$this->assertLessThanOrEqual( $minor_lag, (int) $tested[1] - (int) $branch[1] );
 			$this->assertTrue( version_compare( $stub, implode( '.', $tested ), '<=' ) );
 		}
 		$this->assertSame( '6.9', $profiles['minimum']['wordpress'] );
