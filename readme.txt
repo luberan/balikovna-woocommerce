@@ -123,6 +123,9 @@ Plugin nabízí odstavec do zásad ochrany soukromí (Nastavení → Soukromí).
 
 == Changelog ==
 
+= 1.30.4 =
+* 🐛 Opravy chyb: require a pickup point on every checkout path and support WooCommerce 11.4 ([#100](https://github.com/luberan/balikovna-woocommerce/issues/100))
+
 = 1.30.3 =
 * 🐛 Opravy chyb: accept pickup directories up to 16 MiB and harden the daily check ([#92](https://github.com/luberan/balikovna-woocommerce/issues/92))
 
