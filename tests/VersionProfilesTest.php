@@ -11,7 +11,7 @@ final class VersionProfilesTest extends TestCase {
 		$this->assertSame( '6.9', $minimum['wordpress'] );
 		$this->assertSame( '10.8.0', $minimum['woocommerce'] );
 		$this->assertSame( '7.2', $current['wordpress'] );
-		$this->assertSame( '11.3.2', $current['woocommerce'] );
+		$this->assertSame( '11.4.1', $current['woocommerce'] );
 		foreach ( array( $minimum, $current ) as $profile ) {
 			$this->assertMatchesRegularExpression( '/^[a-f0-9]{64}$/', $profile['woocommerce_sha256'] );
 			$this->assertMatchesRegularExpression( '/^[a-f0-9]{40}$/', $profile['wordpress_sha1'] );

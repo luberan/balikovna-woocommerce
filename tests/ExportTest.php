@@ -222,6 +222,16 @@ final class ExportTest extends TestCase {
 		), $address ), $products );
 	}
 
+	public function test_phone_belongs_to_the_recipient_of_the_shipping_address(): void {
+		$phone = function ( $shipping_phone ) {
+			return ( new Balikovna_Test_Export() )->rows( $this->address_order( array( 'shipping_phone' => $shipping_phone ) ) )[0][10];
+		};
+
+		$this->assertSame( '+420606123456', $phone( '+420 606 123 456' ) );
+		$this->assertSame( '+420777123456', $phone( '' ) );
+		$this->assertSame( '+420777123456', $phone( '+420222123456' ), 'A landline cannot receive the pickup code.' );
+	}
+
 	public function test_shipping_recipient_never_inherits_billing_company_or_address_line(): void {
 		$rows = ( new Balikovna_Test_Export() )->rows( $this->address_order() );
 

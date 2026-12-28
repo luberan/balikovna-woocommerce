@@ -303,7 +303,7 @@ abstract class Shipping_Method_Base extends \WC_Shipping_Method {
 			}
 		}
 
-		if ( isset( $this->service['max_dimensions_sum_cm'] ) && array_sum( $metrics['dimensionsCm'] ) > (float) $this->service['max_dimensions_sum_cm'] ) {
+		if ( isset( $this->service['max_dimensions_sum_cm'] ) && round( array_sum( $metrics['dimensionsCm'] ), 6 ) > (float) $this->service['max_dimensions_sum_cm'] ) {
 			return false;
 		}
 
@@ -365,7 +365,18 @@ abstract class Shipping_Method_Base extends \WC_Shipping_Method {
 		}
 
 		$filtered = apply_filters( 'balikovna_wc_package_metrics', $metrics, $package, $this->id );
-		return is_array( $filtered ) ? array_merge( $metrics, $filtered ) : $metrics;
+		$metrics  = is_array( $filtered ) ? array_merge( $metrics, $filtered ) : $metrics;
+
+		// Decimal values add up inexactly: 0.3 + 8.3 + 6.4 kg is a tiny fraction over 15 kg.
+		$metrics['weightKg']     = round( (float) $metrics['weightKg'], 6 );
+		$metrics['volumeCm3']    = round( (float) $metrics['volumeCm3'], 6 );
+		$metrics['dimensionsCm'] = array_map(
+			static function ( $dimension ) {
+				return round( (float) $dimension, 6 );
+			},
+			(array) $metrics['dimensionsCm']
+		);
+		return $metrics;
 	}
 
 	protected function resolve_weight_cost( $weight_kg ) {
